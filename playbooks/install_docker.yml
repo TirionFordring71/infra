@@ -1,0 +1,69 @@
+---
+- name: Install Docker CE on application nodes
+  hosts: app_nodes
+  become: true # Запускаем все шаги с правами sudo (root)
+  gather_facts: true # Собираем системные данные перед началом
+
+  tasks:
+    # 1. Обновляем кэш пакетов apt на чистой Ubuntu
+    - name: Update apt packages cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    # 2. Устанавливаем системные зависимости для работы с защищенными репозиториями
+    - name: Install required system packages
+      apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+        state: present
+
+    # 3. Создаем директорию для хранения GPG-ключей, если её нет
+    - name: Create directory for Docker GPG key
+      file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    # 4. Скачиваем официальный GPG-ключ Docker для верификации пакетов
+    - name: Add Docker official GPG key
+      apt_key:
+        url: https://docker.com
+        state: present
+        keyring: /etc/apt/keyrings/docker.gpg
+
+    # 5. Добавляем официальный стабильный репозиторий Docker в систему
+    - name: Add Docker repository to apt sources
+      apt_repository:
+        repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://docker.com {{ ansible_facts['distribution_release'] }} stable"
+        state: present
+        filename: docker
+
+    # 6. Устанавливаем сам Docker и его плагин Docker Compose
+    - name: Install Docker Engine and plugins
+      apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-compose-plugin
+        state: present
+        update_cache: yes
+
+    # 7. Гарантируем, что служба Docker запущена и добавлена в автозагрузку системы
+    - name: Ensure Docker service is running and enabled
+      systemd:
+        name: docker
+        state: started
+        enabled: yes
+
+    # 8. Добавляем пользователя ubuntu в группу docker (чтобы контейнерами можно было управлять без sudo)
+    - name: Add user ubuntu to docker group
+      user:
+        name: ubuntu
+        groups: docker
+        append: yes
