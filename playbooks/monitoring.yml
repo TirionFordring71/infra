@@ -5,6 +5,6 @@
   become: true
 
   roles:
-    - node_exporter
-    - prometheus
-    - grafana
+    - role: ../roles/node_exporter
+    - role: ../roles/prometheus
+    - role: ../roles/grafana
