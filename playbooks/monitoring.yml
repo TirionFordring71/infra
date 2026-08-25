@@ -1,0 +1,10 @@
+---
+- name: Развертывание центральной системы мониторинга (Prometheus + Grafana)
+  hosts: localhost
+  connection: local
+  become: true
+
+  roles:
+    - node_exporter
+    - prometheus
+    - grafana

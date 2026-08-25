@@ -1,0 +1,16 @@
+---
+- name: Запуск Docker-контейнера Node Exporter
+  docker_container:
+    name: node_exporter
+    image: prom/node-exporter:v1.8.1
+    state: started
+    restart_policy: always
+    network_mode: host
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/rootfs'
