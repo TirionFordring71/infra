@@ -1,0 +1,7 @@
+---
+- name: Автоматическое развертывание Node Exporter в Yandex Cloud
+  hosts: app_nodes
+  become: true
+
+  roles:
+    - role: ../roles/node_exporter
