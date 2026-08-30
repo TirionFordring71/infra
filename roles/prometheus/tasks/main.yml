@@ -10,6 +10,8 @@
     src: prometheus.yml.j2
     dest: /etc/prometheus/prometheus.yml
     mode: '0644'
+  # Сигнал для вызова обработчика перезапуска при изменении содержимого
+  notify: Reload Prometheus configuration
 
 - name: Запуск Docker-контейнера Prometheus
   docker_container:
