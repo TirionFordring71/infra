@@ -9,13 +9,15 @@ scrape_configs:
   - job_name: 'node_exporter'
     static_configs:
       - targets:
-        - 'localhost:9100'              # Локальная Убунту раннера
-        - '111.88.248.213:9100'          # Нода insta-app-test-0 (ОС)
-        - '158.160.57.231:9100'          # Нода insta-app-test-1 (ОС)
+          - 'localhost:9100'  # Локальная Убунту раннера
+{% for host in groups['app_nodes'] %}
+          - '{{ hostvars[host]['ansible_host'] }}:9100'  # Нода {{ host }} (ОС)
+{% endfor %}
 
   - job_name: 'instahelper_app'
     metrics_path: '/metrics'
     static_configs:
       - targets:
-        - '111.88.248.213:8080'          # Приложение на insta-app-test-0
-        - '158.160.57.231:8080'          # Приложение на insta-app-test-1
+{% for host in groups['app_nodes'] %}
+          - '{{ hostvars[host]['ansible_host'] }}:8080'  # Приложение на {{ host }}
+{% endfor %}
