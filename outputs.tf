@@ -23,7 +23,7 @@ output "prod_node_public_ips" {
 }
 
 output "prod_balancer_public_ip" {
-  value       = yandex_vpc_address.prod_balancer_ip.external_ipv4_address.address
+  value       = yandex_vpc_address.prod_balancer_ip.external_ipv4_address[0].address
   description = "Публичный статический IP-адрес продакшен-балансировщика трафика"
 }
 

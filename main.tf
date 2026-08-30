@@ -163,7 +163,7 @@ resource "yandex_lb_network_load_balancer" "prod_lb" {
     target_port = 8080
     external_address_spec {
       ip_version = "ipv4"
-      address    = yandex_vpc_address.prod_balancer_ip.external_ipv4_address.address
+      address    = yandex_vpc_address.prod_balancer_ip.external_ipv4_address[0].address
     }
   }
 
