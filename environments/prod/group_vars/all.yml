@@ -1,2 +1,3 @@
-# Метка окружения для продакшен контура
-environment: production
+# Тип окружения для продакшен контура
+env_type: production
+
