@@ -18,7 +18,7 @@ resource "yandex_compute_instance" "insta_node" {
 
   boot_disk {
     initialize_params {
-      image_id = data.yandex_compute_image.ubuntu.id
+      image_id = "fd8548a3jsnsqvdksljd"
       size     = 15
       type     = "network-hdd"
     }
