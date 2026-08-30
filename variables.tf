@@ -15,3 +15,15 @@ variable "yc_zone" {
   default     = "ru-central1-a"
   description = "Основная зона доступности в Yandex Cloud для прерываемых машин"
 }
+
+variable "prod_instance_count" {
+  type        = number
+  default     = 2
+  description = "Количество нод приложения в продакшен-окружении"
+}
+
+variable "prod_env_name" {
+  type        = string
+  default     = "prod"
+  description = "Префикс для ресурсов продакшен-контура"
+}

@@ -12,3 +12,18 @@ output "insta_balancer_public_ip" {
   value       = "51.250.77.185"
   description = "Фиксированный IP облачного балансировщика"
 }
+
+# ==============================================================================
+# ВЫХОДНЫЕ ПЕРЕМЕННЫЕ ПРОДАКШЕНА (ТЗ-4)
+# ==============================================================================
+
+output "prod_node_public_ips" {
+  value       = yandex_compute_instance.prod_node[*].network_interface.0.nat_ip_address
+  description = "Публичные динамические IP-адреса продакшен-нод приложения"
+}
+
+output "prod_balancer_public_ip" {
+  value       = yandex_vpc_address.prod_balancer_ip.external_ipv4_address.address
+  description = "Публичный статический IP-адрес продакшен-балансировщика трафика"
+}
+
