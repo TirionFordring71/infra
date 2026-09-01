@@ -1,6 +1,6 @@
 [app_nodes]
 # Сервера приложений продакшена с динамическими публичными IP-адресами для обхода лимита квот
-insta-app-prod-0 ansible_host=89.169.130.217
+insta-app-prod-0 ansible_host=51.250.7.243
 insta-app-prod-1 ansible_host=89.169.152.122
 
 [monitoring_nodes]
