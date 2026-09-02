@@ -1,9 +1,17 @@
+# ==============================================================================
+# БАЗОВЫЕ ИСТОЧНИКИ ДАННЫХ YANDEX CLOUD
+# ==============================================================================
+
 # 1. Запрос официального образа Ubuntu 22.04 LTS из маркетплейса Yandex Cloud
 data "yandex_compute_image" "ubuntu" {
   family = "ubuntu-2204-lts"
 }
 
-# 2. Создание двух прерываемых виртуальных машин (нод) со статическими IP
+# ==============================================================================
+# ТЕСТОВОЕ ОКРУЖЕНИЕ (UAT / ТЗ-3)
+# ==============================================================================
+
+# 1. Создание двух прерываемых виртуальных машин (нод) тест-контура UAT
 resource "yandex_compute_instance" "insta_node" {
   count       = 2
   name        = "insta-app-test-${count.index}"
@@ -18,7 +26,7 @@ resource "yandex_compute_instance" "insta_node" {
 
   boot_disk {
     initialize_params {
-      image_id = "fd8548a3jsnsqvdksljd"
+      image_id = "fd8548a3jsnsqvdksljd" # Зафиксированный базовый образ
       size     = 15
       type     = "network-hdd"
     }
@@ -31,8 +39,8 @@ resource "yandex_compute_instance" "insta_node" {
   network_interface {
     subnet_id = data.yandex_vpc_subnet.existing_subnet_a.id
     nat       = true
-    
-    # Привязка статических публичных IP-адресов согласно индексу инстанса
+
+    # Жесткая фиксация оригинальных статических IP-адресов тест-контура UAT
     nat_ip_address = count.index == 0 ? "111.88.248.213" : "158.160.57.231"
   }
 
@@ -41,7 +49,7 @@ resource "yandex_compute_instance" "insta_node" {
   }
 }
 
-# 3. Создание целевой группу балансировщика
+# 2. Создание целевой группы балансировщика для тест-контура
 resource "yandex_lb_target_group" "insta_tg" {
   name        = "insta-helper-target-group"
   description = "Целевая группа из двух тестовых нод для InstaHelper"
@@ -55,10 +63,10 @@ resource "yandex_lb_target_group" "insta_tg" {
   }
 }
 
-# 4. Создание сетевого балансировщика (Network Load Balancer) со статическим IP
+# 3. Создание сетевого балансировщика трафика для тест-контура UAT
 resource "yandex_lb_network_load_balancer" "insta_lb" {
   name        = "insta-helper-balancer"
-  description = "Облачный балансировщик для распределения трафика"
+  description = "Облачный балансировщик для распределения тестового трафика"
 
   listener {
     name        = "http-listener"
@@ -66,7 +74,7 @@ resource "yandex_lb_network_load_balancer" "insta_lb" {
     target_port = 8080
     external_address_spec {
       ip_version = "ipv4"
-      address    = "51.250.77.185" # Выделенный статический IP-адрес балансировщика
+      address    = "51.250.77.185" # Наш выделенный статический IP балансировщика
     }
   }
 
@@ -79,7 +87,6 @@ resource "yandex_lb_network_load_balancer" "insta_lb" {
       timeout             = 3
       healthy_threshold   = 2
       unhealthy_threshold = 3
-      
       http_options {
         port = 8080
         path = "/health"
@@ -89,7 +96,7 @@ resource "yandex_lb_network_load_balancer" "insta_lb" {
 }
 
 # ==============================================================================
-# ПРОДАКШЕН-ОКРУЖЕНИЕ (ТЗ-4) - НАДЕЖНЫЙ СТАТИЧЕСКИЙ КОНТУР
+# ПРОДАКШЕН-ОКРУЖЕНИЕ (ТЗ-4)
 # ==============================================================================
 
 # 1. Автоматический запрос статического публичного IP для продакшен-балансировщика
@@ -100,7 +107,7 @@ resource "yandex_vpc_address" "prod_balancer_ip" {
   }
 }
 
-# 2. Создание двух продакшен виртуальных машин (нод) со статическими IP
+# 2. Создание двух продакшен виртуальных машин (нод)
 resource "yandex_compute_instance" "prod_node" {
   count       = var.prod_instance_count
   name        = "insta-app-${var.prod_env_name}-${count.index}"
@@ -128,9 +135,9 @@ resource "yandex_compute_instance" "prod_node" {
   network_interface {
     subnet_id = data.yandex_vpc_subnet.existing_subnet_a.id
     nat       = true 
-    
-    # Жесткая и надежная привязка статических IP-адресов продакшена согласно индексу
-    nat_ip_address = count.index == 0 ? "51.250.7.243" : "89.169.152.122"
+
+    # Прод-1 держим на проверенном IP, а для Прод-0 убираем конфликтную статику
+    nat_ip_address = count.index == 0 ? null : "89.169.152.122"
   }
 
   metadata = {
@@ -138,7 +145,7 @@ resource "yandex_compute_instance" "prod_node" {
   }
 }
 
-# 4. Создание целевой группы балансировщика для продакшена
+# 3. Создание целевой группы балансировщика для продакшена
 resource "yandex_lb_target_group" "prod_tg" {
   name        = "insta-helper-prod-target-group"
   description = "Целевая группа из двух продакшен нод для InstaHelper"
@@ -152,7 +159,7 @@ resource "yandex_lb_target_group" "prod_tg" {
   }
 }
 
-# 5. Создание сетевого балансировщика (Network Load Balancer) продакшена
+# 4. Создание сетевого балансировщика (Network Load Balancer) продакшена
 resource "yandex_lb_network_load_balancer" "prod_lb" {
   name        = "insta-helper-prod-balancer"
   description = "Облачный продакшен балансировщик трафика"
