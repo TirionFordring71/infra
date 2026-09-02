@@ -89,13 +89,10 @@ resource "yandex_lb_network_load_balancer" "insta_lb" {
 }
 
 # ==============================================================================
-# ПРОДАКШЕН-ОКРУЖЕНИЕ (ТЗ-4)
+# ПРОДАКШЕН-ОКРУЖЕНИЕ (ТЗ-4) - НАДЕЖНЫЙ СТАТИЧЕСКИЙ КОНТУР
 # ==============================================================================
 
-# 1. Окружение продакшена использует динамические публичные IP для нод приложений
-# (Блок сохранен для сохранения сквозной нумерации архитектуры)
-
-# 2. Автоматический запрос статического публичного IP для продакшен-балансировщика
+# 1. Автоматический запрос статического публичного IP для продакшен-балансировщика
 resource "yandex_vpc_address" "prod_balancer_ip" {
   name = "insta-helper-prod-balancer-ip"
   external_ipv4_address {
@@ -103,7 +100,7 @@ resource "yandex_vpc_address" "prod_balancer_ip" {
   }
 }
 
-# 3. Создание двух продакшен виртуальных машин (нод)
+# 2. Создание двух продакшен виртуальных машин (нод) со статическими IP
 resource "yandex_compute_instance" "prod_node" {
   count       = var.prod_instance_count
   name        = "insta-app-${var.prod_env_name}-${count.index}"
@@ -130,7 +127,10 @@ resource "yandex_compute_instance" "prod_node" {
 
   network_interface {
     subnet_id = data.yandex_vpc_subnet.existing_subnet_a.id
-    nat       = true # Автоматический динамический IP для экономии квот
+    nat       = true 
+    
+    # Жесткая и надежная привязка статических IP-адресов продакшена согласно индексу
+    nat_ip_address = count.index == 0 ? "51.250.7.243" : "89.169.152.122"
   }
 
   metadata = {
