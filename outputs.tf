@@ -27,3 +27,10 @@ output "prod_balancer_public_ip" {
   description = "Публичный статический IP-адрес продакшен-балансировщика трафика"
 }
 
+# ==============================================================================
+# ВЫВОД ДИНАМИЧЕСКОГО IP-АДРЕСА СЕРВЕРА ЛОГИРОВАНИЯ ТЗ-5
+# ==============================================================================
+output "logging_server_public_ip" {
+  description = "Public IP address of the new insta-logging-server"
+  value       = yandex_compute_instance.insta_logging_server.network_interface[0].nat_ip_address
+}

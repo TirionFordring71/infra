@@ -17,3 +17,7 @@ ansible_ssh_common_args='-o StrictHostKeyChecking=no'
 
 # Тип окружения для разделения метрик в Prometheus и Grafana
 env_type=production
+
+[logging_nodes]
+# Выделенный сервер сбора, индексации и визуализации логов (EFK-стек)
+insta-logging-server ansible_host=51.250.77.188

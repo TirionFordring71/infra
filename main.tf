@@ -190,3 +190,37 @@ resource "yandex_lb_network_load_balancer" "prod_lb" {
     }
   }
 }
+
+# ==============================================================================
+# ТЗ-5: ВЫДЕЛЕННЫЙ СЕРВЕР ЛОГИРОВАНИЯ (EFK-СТЕК)
+# ==============================================================================
+resource "yandex_compute_instance" "insta_logging_server" {
+  name        = "insta-logging-server"
+  hostname    = "insta-logging-server"
+  platform_id = "standard-v3" # Использование стабильной платформы третьего поколения
+  zone        = "ru-central1-a"
+
+  resources {
+    cores         = 4
+    memory        = 8
+    core_fraction = 100 # Гарантированная 100% мощность vCPU для стабильной работы JVM
+  }
+
+  boot_disk {
+    initialize_params {
+      image_id = "fd8548a3jsnsqvdksljd" # Тот самый эталонный ID Ubuntu, который спас от 0 destroy!
+      type     = "network-ssd"         # Быстрый SSD для оперативного поиска и индексации логов
+      size     = 50                    # Стартовый объем диска в Гб (с возможностью расширения до терабайт)
+    }
+  }
+
+  network_interface {
+    subnet_id = data.yandex_vpc_subnet.existing_subnet_a.id
+    nat       = true
+  }
+
+  metadata = {
+    # Автоматический проброс беспарольного крипто-ключа ED25519
+    ssh-keys = "ubuntu:${file("~/.ssh/id_rsa.pub")}"
+  }
+}
