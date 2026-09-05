@@ -1,43 +1,37 @@
 ---
 # ==============================================================================
-# ТЗ-5: УСТАНОВКА DOCKER И РАЗВЕРТЫВАНИЕ ELASTICSEARCH + KIBANA
+# ТЗ-5: ЧИСТЫЙ ДЕПЛОЙ EFK ЧЕРЕЗ СТАНДАРТНЫЙ ПАКЕТНЫЙ МЕНЕДЖЕР
 # ==============================================================================
 
-- name: Exterminate any traces of broken docker repositories from all apt configs
-  shell: |
-    sed -i '/docker/d' /etc/apt/sources.list
-    rm -rf /etc/apt/sources.list.d/*docker*
-  changed_when: true
-
-- name: Update apt cache and install prerequisites
+- name: Install Docker and Docker Compose from standard Ubuntu repositories
   apt:
     update_cache: yes
     name:
-      - apt-transport-https
-      - ca-certificates
-      - curl
-      - gnupg
-      - lsb-release
+      - docker.io
+      - docker-compose-v2
     state: present
 
-- name: Create directory for Docker GPG key
+- name: Ensure Docker service is running and enabled
+  service:
+    name: docker
+    state: started
+    enabled: yes
+
+- name: Create deployment directory for Elastic/Kibana
   file:
-    path: /etc/apt/keyrings
+    path: /opt/elastic_kibana
     state: directory
     mode: '0755'
 
-- name: Download Docker GPG key safely
-  get_url:
-    url: https://docker.com
-    dest: /etc/apt/keyrings/docker.gpg
+- name: Deploy docker-compose.yml configuration from template
+  template:
+    src: docker-compose.yml.j2
+    dest: /opt/elastic_kibana/docker-compose.yml
     mode: '0644'
 
-- name: Add official and correct Docker Repository via file
-  copy:
-    dest: /etc/apt/sources.list.d/docker.list
-    content: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://docker.com jammy stable\n"
-    mode: '0644'
-
-- name: Force update apt cache after clean injection
-  apt:
-    update_cache: yes
+- name: Run Elasticsearch and Kibana via standard Docker Compose
+  command: docker compose up -d
+  args:
+    chdir: /opt/elastic_kibana
+  register: compose_output
+  changed_when: "'Creating' in compose_output.stdout or 'Starting' in compose_output.stdout"
