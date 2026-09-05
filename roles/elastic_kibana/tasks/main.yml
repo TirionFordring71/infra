@@ -26,7 +26,8 @@
     dest: /etc/apt/keyrings/docker.gpg
     mode: '0644'
 
-- name: Add Docker Repository
+- name: Add Docker Repository via lineinfile
   apt_repository:
-    repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://docker.com {{ ansible_distribution_release }} stable"
+    repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://docker.com jammy stable"
     state: present
+    update_cache: yes
