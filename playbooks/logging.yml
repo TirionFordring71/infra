@@ -6,9 +6,6 @@
   hosts: logging_nodes
   become: yes
 
-  # Явно указываем путь к ролям, так как плейбук лежит в подпапке playbooks/
-  vars:
-    ansible_roles_path: ../roles
-
   roles:
-    - elastic_kibana
+    # Указываем точный относительный путь к роли из папки playbooks/
+    - role: ../roles/elastic_kibana
