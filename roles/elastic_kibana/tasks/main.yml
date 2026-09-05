@@ -1,0 +1,60 @@
+---
+# ==============================================================================
+# ТЗ-5: УСТАНОВКА DOCKER И РАЗВЕРТЫВАНИЕ ELASTICSEARCH + KIBANA
+# ==============================================================================
+
+- name: Update apt cache and install prerequisites
+  apt:
+    update_cache: yes
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - curl
+      - gnupg
+      - lsb-release
+    state: present
+
+- name: Add Docker GPG apt Key
+  apt_key:
+    url: https://docker.com
+    state: present
+
+- name: Add Docker Repository
+  apt_repository:
+    repo: "deb [arch=amd64] https://docker.com {{ ansible_distribution_release }} stable"
+    state: present
+
+- name: Install Docker CE and Docker Compose
+  apt:
+    update_cache: yes
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-compose-plugin
+    state: present
+
+- name: Ensure Docker service is running and enabled
+  service:
+    name: docker
+    state: started
+    enabled: yes
+
+- name: Create deployment directory for Elastic/Kibana
+  file:
+    path: /opt/elastic_kibana
+    state: directory
+    mode: '0755'
+
+- name: Deploy docker-compose.yml configuration from template
+  template:
+    src: docker-compose.yml.j2
+    dest: /opt/elastic_kibana/docker-compose.yml
+    mode: '0644'
+
+- name: Run Elasticsearch and Kibana via Docker Compose
+  command: docker compose up -d
+  args:
+    chdir: /opt/elastic_kibana
+  register: compose_output
+  changed_when: "'Creating' in compose_output.stdout or 'Starting' in compose_output.stdout"
