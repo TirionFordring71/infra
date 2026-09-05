@@ -14,6 +14,14 @@
       - lsb-release
     state: present
 
+- name: Clean up any broken docker repository strings from previous runs
+  file:
+    path: "{{ item }}"
+    state: absent
+  with_items:
+    - /etc/apt/sources.list.d/download_docker_com_linux_ubuntu.list
+    - /etc/apt/sources.list.d/docker.list
+
 - name: Create directory for Docker GPG key
   file:
     path: /etc/apt/keyrings
@@ -26,8 +34,9 @@
     dest: /etc/apt/keyrings/docker.gpg
     mode: '0644'
 
-- name: Add Docker Repository via lineinfile
+- name: Add official and correct Docker Repository
   apt_repository:
-    repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://docker.com jammy stable"
+    repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://docker.com {{ ansible_distribution_release }} stable"
     state: present
+    filename: docker
     update_cache: yes
