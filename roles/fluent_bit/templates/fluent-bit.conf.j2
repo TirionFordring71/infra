@@ -1,0 +1,31 @@
+[SERVICE]
+    Flush        1
+    Daemon       Off
+    Log_Level    info
+    Parsers_File parsers.conf
+
+[INPUT]
+    Name              tail
+    Tag               docker.instahelper
+    Path              /var/lib/docker/containers/*/*-json.log
+    Parser            docker
+    DB                /var/log/fluentbit-docker.db
+    Mem_Buf_Limit     5MB
+    Skip_Long_Lines   On
+    Refresh_Interval  10
+
+[FILTER]
+    Name    grep
+    Match   docker.instahelper
+    Regex   log .*
+
+[OUTPUT]
+    Name            es
+    Match           docker.instahelper
+    Host            {{ elasticsearch_host }}
+    Port            {{ elasticsearch_port }}
+    Logstash_Format On
+    Logstash_Prefix {{ elasticsearch_index }}
+    Time_Key        @timestamp
+    Replace_Dots    On
+    Retry_Limit     False

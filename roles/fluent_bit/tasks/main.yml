@@ -1,0 +1,50 @@
+---
+# ==============================================================================
+# ТЗ-5: УСТАНОВКА, НАСТРОЙКА И ЗАПУСК АГЕНТА FLUENT BIT НА ХОСТАХ ПРИЛОЖЕНИЙ
+# ==============================================================================
+
+- name: Install dependencies for Fluent Bit repository
+  apt:
+    update_cache: yes
+    name:
+      - gpg
+      - lsb-release
+    state: present
+
+- name: Create directory for Fluent Bit keyring
+  file:
+    path: /usr/share/keyrings
+    state: directory
+    mode: '0755'
+
+- name: Download Fluent Bit official GPG key
+  get_url:
+    url: https://fluentbit.io
+    dest: /usr/share/keyrings/fluentbit-keyring.gpg
+    mode: '0644'
+
+- name: Add official Fluent Bit APT repository
+  apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/fluentbit-keyring.gpg] https://fluentbit.io{{ ansible_distribution_release }} {{ ansible_distribution_release }} main"
+    state: present
+    filename: fluent-bit
+    update_cache: yes
+
+- name: Install Fluent Bit package
+  apt:
+    name: fluent-bit
+    state: present
+    update_cache: yes
+
+- name: Deploy Fluent Bit configuration template
+  template:
+    src: fluent-bit.conf.j2
+    dest: /etc/fluent-bit/fluent-bit.conf
+    mode: '0644'
+  notify: Restart Fluent Bit service
+
+- name: Ensure Fluent Bit service is running and enabled
+  service:
+    name: fluent-bit
+    state: started
+    enabled: yes

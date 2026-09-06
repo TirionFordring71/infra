@@ -1,11 +1,16 @@
 ---
 # ==============================================================================
-# ТЗ-5: ПЛЕЙБУК ДЛЯ РАЗВЕРТЫВАНИЯ СЕРВЕРА ЛОГИРОВАНИЯ (EFK)
+# ТЗ-5: ПЛЕЙБУК ДЛЯ РАЗВЕРТЫВАНИЯ СИСТЕМЫ СБОРА И ИНДЕКСАЦИИ ЛОГОВ (EFK)
 # ==============================================================================
+
 - name: Deploy Elasticsearch and Kibana on Logging Server
   hosts: logging_nodes
   become: yes
-
   roles:
-    # Указываем точный относительный путь к роли из папки playbooks/
     - role: ../roles/elastic_kibana
+
+- name: Deploy Fluent Bit Agents on Production App Servers
+  hosts: app_nodes
+  become: yes
+  roles:
+    - role: ../roles/fluent_bit
