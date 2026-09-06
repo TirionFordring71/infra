@@ -9,7 +9,8 @@
     Tag               docker.instahelper
     Path              /var/lib/docker/containers/*/*-json.log
     Parser            docker
-    DB                /var/log/fluentbit-docker.db
+    # Переносим файл БД в домашнюю директорию контейнера, где есть права на запись
+    DB                /fluent-bit/etc/fluentbit-docker.db
     Mem_Buf_Limit     5MB
     Skip_Long_Lines   On
     Refresh_Interval  10

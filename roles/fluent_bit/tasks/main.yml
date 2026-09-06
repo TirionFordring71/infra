@@ -20,9 +20,12 @@
     name: fluent-bit
     image: fluent/fluent-bit:3.0
     state: started
+    # Перезапускаем контейнер, так как конфигурация обновилась
+    recreate: yes
     restart_policy: always
     network_mode: host
+    user: "0:0" # Запуск от root для беспрепятственного чтения логов хоста
     volumes:
       - /etc/fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
-      - /var/log:/var/log:ro
+
