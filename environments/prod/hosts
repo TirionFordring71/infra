@@ -1,6 +1,6 @@
 [app_nodes]
 # Боевые сервера приложений продакшена на зафиксированных статических и динамических адресах
-insta-app-prod-0 ansible_host=51.250.81.140
+insta-app-prod-0 ansible_host=51.250.70.246
 insta-app-prod-1 ansible_host=89.169.152.122
 
 [monitoring_nodes]
