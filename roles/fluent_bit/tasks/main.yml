@@ -1,50 +1,28 @@
 ---
 # ==============================================================================
-# ТЗ-5: СТАБИЛЬНЫЙ ДЕПЛОЙ FLUENT BIT ЧЕРЕЗ ПРЯМУЮ ИНЖЕКЦИЮ РЕПОЗИТОРИЯ
+# ТЗ-5: КОНТЕЙНЕРНЫЙ ДЕПЛОЙ СБОРЩИКА ЛОГОВ FLUENT BIT НА ХОСТАХ ПРИЛОЖЕНИЙ
 # ==============================================================================
 
-- name: Install baseline dependencies
-  apt:
-    update_cache: no
-    name:
-      - gpg
-      - lsb-release
-      - curl
-    state: present
-
-- name: Create directory for Fluent Bit keyring
+- name: Create configuration directory for Fluent Bit on host
   file:
-    path: /usr/share/keyrings
+    path: /etc/fluent-bit
     state: directory
     mode: '0755'
 
-- name: Download Fluent Bit official GPG key safely
-  get_url:
-    url: https://fluentbit.io
-    dest: /usr/share/keyrings/fluentbit-keyring.gpg
-    mode: '0644'
-
-- name: Inject official Fluent Bit repository via clean configuration file
-  copy:
-    dest: /etc/apt/sources.list.d/fluent-bit.list
-    content: "deb [signed-by=/usr/share/keyrings/fluentbit-keyring.gpg] https://fluentbit.io jammy main\n"
-    mode: '0644'
-
-- name: Force ignore repository errors and install fluent-bit package
-  shell: |
-    apt-get update -o Acquire::AllowInsecureRepositories=yes || true
-    apt-get install -y --allow-unauthenticated fluent-bit
-  changed_when: true
-
-- name: Deploy Fluent Bit configuration template
+- name: Deploy Fluent Bit configuration file from template
   template:
     src: fluent-bit.conf.j2
     dest: /etc/fluent-bit/fluent-bit.conf
     mode: '0644'
-  notify: Restart Fluent Bit service
 
-- name: Ensure Fluent Bit service is running and enabled
-  service:
+- name: Launch Fluent Bit agent inside Docker container
+  docker_container:
     name: fluent-bit
+    image: fluent/fluent-bit:3.0
     state: started
-    enabled: yes
+    restart_policy: always
+    network_mode: host
+    volumes:
+      - /etc/fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/log:/var/log:ro
