@@ -1,14 +1,17 @@
 # infra/consul.tf
-# Финальная конфигурация 3-х нод кластера Consul и продакшн-серверов на чистом OpenStack
+# Финальная оптимизированная конфигурация кластера Consul и продакшн-сегмента на OpenStack (Cloud.ru Advanced)
 
 # =============================================================================
-# 1. КЛАССТЕР СЕРВЕРОВ CONSUL (3 НОДЫ)
+# 1. ОПТИМИЗИРОВАННЫЙ КЛАССТЕР СЕРВЕРОВ CONSUL (3 НОДЫ — СКАЛЬПЕЛЬ FinOps)
 # =============================================================================
 resource "openstack_compute_instance_v2" "consul_server" {
   count           = 3
   name            = "consul-server-${count.index + 1}"
   image_name      = "Ubuntu 22.04"
-  flavor_name     = "s6.large.2"  # Наш проверенный сберовский флейвор: 2 vCPU, 4 GB RAM
+  
+  # Синьорский маневр: переводим Consul на 1 vCPU для высвобождения ядер под ASG
+  flavor_name     = "s6.large.1"  # Экономный сберовский флейвор: 1 vCPU, 4 GB RAM
+  
   key_pair        = openstack_compute_keypair_v2.anubis_key.name
   security_groups = [openstack_networking_secgroup_v2.sg_consul_hardened.name]
 
@@ -33,13 +36,16 @@ resource "openstack_compute_instance_v2" "consul_server" {
 }
 
 # =============================================================================
-# 2. ПУЛ ПРОДАКШН-СЕРВЕРОВ ПРИЛОЖЕНИЙ (2 НОДЫ) С АВТОИНИЦИАЛИЗАЦИЕЙ СЛУЖБ
+# 2. ПУЛ ПРОДАКШН-СЕРВЕРОВ ПРИЛОЖЕНИЙ (ЦЕЛЕВАЯ ЗАГОТОВКА ПОД ОРКЕСТРАЦИЮ)
 # =============================================================================
 resource "openstack_compute_instance_v2" "app_nodes" {
   count           = 2
   name            = "app-server-${count.index + 1}"
   image_name      = "Ubuntu 22.04"
-  flavor_name     = "s6.large.2"
+  
+  # Сохраняем ультралегкий рантайм для базовых нод
+  flavor_name     = "s6.large.1"  # 1 vCPU, 4 GB RAM — баланс соблюден
+  
   key_pair        = openstack_compute_keypair_v2.anubis_key.name
   security_groups = [openstack_networking_secgroup_v2.sg_consul_hardened.name]
 

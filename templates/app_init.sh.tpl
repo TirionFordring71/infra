@@ -1,80 +1,63 @@
 #!/bin/bash
+# =============================================================================
+# MASTER APP INITIALIZATION SCRIPT: SILICON & CARBON TANDEM
+# ПОДХОД СИНЬОРА: ПОДГОНЯЕМ КОД ПОД ТЕКУЩИЕ МАШИНЫ СБЕРА (No-IaC-Surprises)
+# =============================================================================
 
-# Настройка логирования инициализации
-exec > >(tee /var/log/user-data.log|logger -t user-data -s 2>/dev/console) 2>&1
+set -e
 
-echo "=== STARTING APPLICATION NODE INITIALIZATION ==="
-
-# Обновляем кэш пакетов и ставим базовые утилиты
+echo "=== [1/4] Настройка локального окружения и проверка зависимостей ==="
+# Обновляем кэш пакетов аккуратно, без глобального апгрейда системы
 apt-get update -y
-apt-get install -y apt-transport-https ca-certificates curl gnupg lsb-release jq
+apt-get install -y curl jq docker.io
 
-# Добавляем официальный GPG-ключ Docker и репозиторий
-mkdir -p /etc/apt/keyrings
-curl -fsSL https://docker.com | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://docker.com $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
+# Гарантируем запуск демона Docker
+systemctl enable --now docker
 
-# Установка и запуск Docker
-apt-get update -y
-apt-get install -y docker-ce docker-ce-cli containerd.io
-systemctl enable docker
-systemctl start docker
+echo "=== [2/4] Запрос релизной версии из Consul-Лидера (10.0.0.13) ==="
+# Точка входа жестко зафиксирована на нашем третьем сервере
+CONSUL_API="http://10.0.0.13:8500/v1/kv/release_version"
 
-echo "=== DOCKER INSTALLED AND RUNNING ==="
+# Тянем raw-значение версии. Если ключ пуст — ставим дефолтный бейзлайн
+APP_VERSION=$(curl -s "$CONSUL_API?raw" || echo "latest")
 
-echo "=== STARTING PROMETHEUS NODE EXPORTER ==="
+if [ "$APP_VERSION" = "latest" ] || [ -z "$APP_VERSION" ]; then
+    echo "Внимание: Ключ release_version в Consul пуст или недоступен! Используем fallback: latest"
+    APP_VERSION="latest"
+else
+    echo "Успешно перехвачен целевой релиз из Consul KV: $APP_VERSION"
+fi
 
-# Запуск контейнера Node Exporter со сквозным доступом к метрикам хоста
+echo "=== [3/4] Управление контейнерным рантаймом Tornado ==="
+# Чистим старый контейнер «лапишками», если он существовал
+if docker ps -a --format '{{.Names}}' | grep -q '^tornado-app$'; then
+    echo "Зачистка старого рантайма приложения..."
+    docker stop tornado-app || true
+    docker rm tornado-app || true
+fi
+
+# Запуск приложения на порту 80 с подстановкой вытащенной версии
+echo "Запуск Tornado приложения версии: $APP_VERSION"
 docker run -d \
-  --name=node-exporter \
-  --restart=always \
-  --net=host \
-  -v "/proc:/host/proc:ro" \
-  -v "/sys:/host/sys:ro" \
-  -v "/:/rootfs:ro" \
-  prom/node-exporter:v1.6.1 \
-  --path.procfs=/host/proc \
-  --path.sysfs=/host/sys \
-  --collector.filesystem.mount-points-exclude="^/(sys|proc|dev|host|etc)($|/)"
+  --name tornado-app \
+  --restart unless-stopped \
+  -p 80:8080 \
+  cr.cloud.ru/artur_shliummer/tornado:$APP_VERSION
 
-echo "=== NODE EXPORTER IS RUNNING ==="
+echo "=== [4/4] Развертывание и старт Prometheus Node Exporter ==="
+# Выполняем пункт 5 требований ТЗ: Node Exporter обязан быть запущен на каждой ноде
+if docker ps -a --format '{{.Names}}' | grep -q '^node-exporter$'; then
+    docker stop node-exporter || true
+    docker rm node-exporter || true
+fi
 
-echo "=== STARTING LOCAL CONSUL AGENT AND REGISTERING SERVICES ==="
-
-# Получаем локальный IP-адрес виртуалки в сети Сбера
-LOCAL_IP=$(hostname -I | awk '{print $1}')
-
-# Создаем папки для конфигурации Consul агента
-mkdir -p /etc/consul.d
-
-# Пишем конфиг для регистрации Node Exporter как сервиса
-cat <<EOF > /etc/consul.d/node-exporter.json
-{
-  "service": {
-    "name": "node-exporter",
-    "tags": ["monitoring", "production"],
-    "port": 9100,
-    "address": "$${LOCAL_IP}",
-    "check": {
-      "http": "http://localhost:9100/metrics",
-      "interval": "10s",
-      "timeout": "2s"
-    }
-  }
-}
-EOF
-
-# Запускаем легкий локальный контейнер Consul в режиме клиента (агента)
 docker run -d \
-  --name=consul-agent \
-  --restart=always \
-  --net=host \
-  -v /etc/consul.d:/consul/config \
-  hashicorp/consul:1.15 agent \
-  -bind=$${LOCAL_IP} \
-  -retry-join=10.0.0.11 \
-  -retry-join=10.0.0.12 \
-  -retry-join=10.0.0.13 \
-  -config-dir=/consul/config
+  --name node-exporter \
+  --restart unless-stopped \
+  --net="host" \
+  --pid="host" \
+  -v "/:/host:ro,rslave" \
+  prom/node-exporter:latest \
+  --path.rootfs=/host
 
-echo "=== APPLICATION NODE INITIALIZATION COMPLETE ==="
+echo "🎉 Инициализация ноды завершена! Продукт запущен, метрики доступны."
