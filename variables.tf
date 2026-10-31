@@ -11,10 +11,11 @@ variable "cloud_ru_secret_key" {
   description = "Cloud.ru Evolution Secret Access Key (Key Secret)"
 }
 
-variable "prod_instance_count" {
+# Синьорский маневр: Переменная динамического лимита для симуляции Autoscaling Group
+variable "app_server_count" {
   type        = number
-  default     = 2
-  description = "Количество нод приложения в продакшен-окружении"
+  default     = 1
+  description = "Текущее количество нод в группе масштабирования серверов приложений"
 }
 
 variable "prod_env_name" {

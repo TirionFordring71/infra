@@ -14,6 +14,20 @@ apt-get install -y curl jq docker.io
 # Гарантируем запуск демона Docker
 systemctl enable --now docker
 
+echo "=== [1.5/4] Запуск локального Consul-агента и интеграция в кластер ==="
+# Запускаем Consul в режиме клиента и автоматически цепляем его к нашему лидеру
+docker run -d \
+  --name consul-client \
+  --restart unless-stopped \
+  --net="host" \
+  consul:1.15.4 agent \
+  -bind=10.0.0.14 \
+  -retry-join=10.0.0.11 \
+  -data-dir=/consul/data
+
+# Даем агенту пару секунд продышаться и установить связь по Gossip
+sleep 5
+
 echo "=== [2/4] Запрос релизной версии из Consul-Лидера (10.0.0.13) ==="
 # Точка входа жестко зафиксирована на нашем третьем сервере
 CONSUL_API="http://10.0.0.13:8500/v1/kv/release_version"

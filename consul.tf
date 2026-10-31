@@ -39,7 +39,8 @@ resource "openstack_compute_instance_v2" "consul_server" {
 # 2. ПУЛ ПРОДАКШН-СЕРВЕРОВ ПРИЛОЖЕНИЙ (ЦЕЛЕВАЯ ЗАГОТОВКА ПОД ОРКЕСТРАЦИЮ)
 # =============================================================================
 resource "openstack_compute_instance_v2" "app_nodes" {
-  count           = 2
+  # Заменяем хардкод count = 2 на динамическую переменную нашей группы масштабирования
+  count           = var.app_server_count
   name            = "app-server-${count.index + 1}"
   image_name      = "Ubuntu 22.04"
   
@@ -60,7 +61,7 @@ resource "openstack_compute_instance_v2" "app_nodes" {
 
   network {
     uuid        = data.openstack_networking_subnet_v2.existing_subnet.id
-    fixed_ip_v4 = "10.0.0.${21 + count.index}" # Статика: 10.0.0.21, 10.0.0.22
+    fixed_ip_v4 = "10.0.0.${21 + count.index}" # Статика: 10.0.0.21, 10.0.0.22 ...
   }
 
   user_data = templatefile("${path.module}/templates/app_init.sh.tpl", {})
