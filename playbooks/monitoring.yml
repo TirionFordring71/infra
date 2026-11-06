@@ -1,10 +1,14 @@
 ---
-- name: Развертывание центральной системы мониторинга (Prometheus + Grafana)
+- name: Deploy VictoriaMetrics on App Server 2
+  hosts: app-server-2
+  become: true
+  roles:
+    - role: ../roles/victoria_metrics
+
+- name: Deploy Central Monitoring (Grafana)
   hosts: localhost
   connection: local
   become: true
-
   roles:
     - role: ../roles/node_exporter
-    - role: ../roles/prometheus
     - role: ../roles/grafana

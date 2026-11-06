@@ -1,0 +1,43 @@
+---
+- name: Ensure VictoriaMetrics data directory exists
+  ansible.builtin.file:
+    path: "{{ vm_data_dir }}"
+    state: directory
+    owner: ubuntu
+    group: ubuntu
+    mode: '0755'
+
+- name: Download and unarchive VictoriaMetrics binary
+  ansible.builtin.unarchive:
+    src: "{{ vm_download_url }}"
+    dest: "{{ vm_bin_dir }}"
+    remote_src: yes
+    creates: "{{ vm_bin_dir }}/victoria-metrics-prod"
+    owner: ubuntu
+    group: ubuntu
+    mode: '0755'
+
+- name: Configure VictoriaMetrics systemd service
+  ansible.builtin.template:
+    src: victoriametrics.service.j2
+    dest: /etc/systemd/system/victoria-metrics.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart VictoriaMetrics
+
+- name: Copy VictoriaMetrics scrape configuration
+  ansible.builtin.template:
+    src: vmagent.yml.j2
+    dest: "{{ vm_data_dir }}/vmagent.yml"
+    owner: ubuntu
+    group: ubuntu
+    mode: '0644'
+  notify: Restart VictoriaMetrics
+
+- name: Ensure VictoriaMetrics service is started and enabled
+  ansible.builtin.systemd:
+    name: victoria-metrics
+    state: started
+    enabled: yes
+    daemon_reload: yes
