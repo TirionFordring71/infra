@@ -7,9 +7,15 @@
     group: ubuntu
     mode: '0755'
 
-- name: Download and unarchive VictoriaMetrics binary
+- name: Download VictoriaMetrics archive from S3
+  ansible.builtin.get_url:
+    url: "{{ vm_download_url }}"
+    dest: /tmp/victoria-metrics.tar
+    mode: '0644'
+
+- name: Unarchive VictoriaMetrics binary
   ansible.builtin.unarchive:
-    src: "{{ vm_download_url }}"
+    src: /tmp/victoria-metrics.tar
     dest: "{{ vm_bin_dir }}"
     remote_src: yes
     creates: "{{ vm_bin_dir }}/victoria-metrics-prod"
