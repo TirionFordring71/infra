@@ -7,7 +7,6 @@ Type=simple
 User=ubuntu
 ExecStart={{ vm_bin_dir }}/victoria-metrics-prod \
   -storageDataPath={{ vm_data_dir }} \
-  -scrapeInterval={{ vm_scrape_interval }} \
   -promscrape.config={{ vm_data_dir }}/vmagent.yml
 Restart=always
 
