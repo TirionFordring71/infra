@@ -7,17 +7,16 @@ scrape_configs:
       - targets: ['localhost:8428']
 
   - job_name: 'consul-cluster'
-    metrics_path: '/v1/sys/metrics' # Специфичный путь для Consul API
+    metrics_path: '/v1/agent/metrics' # Единственный верный путь для этой версии Consul
     params:
-      format: ['prometheus'] # Чтобы Consul отдал метрики в понятном для VM формате
+      format: ['prometheus']
     static_configs:
       - targets:
           - '10.0.0.11:8500'
           - '10.0.0.12:8500'
           - '10.0.0.13:8500'
 
-  - job_name: 'app-servers-node-exporter'
+  - job_name: 'app-server-2-node-exporter'
     static_configs:
       - targets:
-          - '10.0.0.14:9100' # app-server-1
-          - '10.0.0.15:9100' # app-server-2 (localhost)
+          - '10.0.0.15:9100' # Наш бастион (работает в режиме network: host)
