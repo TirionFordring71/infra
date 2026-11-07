@@ -16,7 +16,8 @@ scrape_configs:
           - '10.0.0.12:8500'
           - '10.0.0.13:8500'
 
-  - job_name: 'app-server-2-node-exporter'
+    - job_name: 'app-node-exporters'
     static_configs:
       - targets:
-          - '10.0.0.15:9100' # Наш бастион (работает в режиме network: host)
+          - '10.0.0.14:9100' # Наш app-server-1, где теперь запущен node-exporter
+          - '10.0.0.15:9100' # Наш app-server-2 (бастион)
