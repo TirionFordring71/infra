@@ -7,6 +7,9 @@ scrape_configs:
       - targets: ['localhost:8428']
 
   - job_name: 'consul-cluster'
+    metrics_path: '/v1/sys/metrics' # Специфичный путь для Consul API
+    params:
+      format: ['prometheus'] # Чтобы Consul отдал метрики в понятном для VM формате
     static_configs:
       - targets:
           - '10.0.0.11:8500'
