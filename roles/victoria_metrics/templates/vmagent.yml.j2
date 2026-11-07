@@ -4,20 +4,15 @@ global:
 scrape_configs:
   - job_name: 'victoriametrics'
     static_configs:
-      - targets: ['localhost:8428']
+      - targets: ['127.0.0.1:8428']
 
   - job_name: 'consul-cluster'
-    metrics_path: '/v1/agent/metrics' # Единственный верный путь для этой версии Consul
-    params:
-      format: ['prometheus']
     static_configs:
-      - targets:
-          - '10.0.0.11:8500'
-          - '10.0.0.12:8500'
-          - '10.0.0.13:8500'
+      - targets: ['127.0.0.1:8500']
 
-    - job_name: 'app-node-exporters'
+  - job_name: 'app-node-exporters'
     static_configs:
       - targets:
-          - '10.0.0.14:9100' # Наш app-server-1, где теперь запущен node-exporter
-          - '10.0.0.15:9100' # Наш app-server-2 (бастион)
+          - '10.0.0.14:9100'
+          - '10.0.0.15:9100'
+          
