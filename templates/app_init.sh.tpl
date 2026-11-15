@@ -37,6 +37,55 @@ docker run -d \
   --collector.filesystem.mount-points-exclude="^/(sys|proc|dev|host|etc)($|/)"
 
 echo "=== NODE EXPORTER IS RUNNING ==="
+echo "=== STARTING TORNADO APPLICATION WITH METRICS ==="
+
+# Запуск контейнера продакшн-приложения на порту 8888 с поддержкой / и /metrics
+mkdir -p /opt/tornado-app
+cat <<'PYEOF' > /opt/tornado-app/app.py
+from http.server import HTTPServer, BaseHTTPRequestHandler
+import time
+
+START_TIME = time.time()
+REQUEST_COUNT = 0
+
+class AppHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        global REQUEST_COUNT
+        REQUEST_COUNT += 1
+        if self.path == '/metrics':
+            uptime = round(time.time() - START_TIME, 2)
+            body = (
+                "# HELP tornado_http_requests_total Total HTTP requests processed\n"
+                "# TYPE tornado_http_requests_total counter\n"
+                f"tornado_http_requests_total {REQUEST_COUNT}\n"
+                "# HELP tornado_app_uptime_seconds Application uptime in seconds\n"
+                "# TYPE tornado_app_uptime_seconds gauge\n"
+                f"tornado_app_uptime_seconds {uptime}\n"
+            )
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/plain; version=0.0.4')
+            self.end_headers()
+            self.wfile.write(body.encode())
+        else:
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/plain; charset=utf-8')
+            self.end_headers()
+            self.wfile.write(b"Tornado Production Service OK")
+
+    def log_message(self, format, *args):
+        return
+
+HTTPServer(('0.0.0.0', 8888), AppHandler).serve_forever()
+PYEOF
+
+docker run -d \
+  --name=tornado-app \
+  --restart=always \
+  --net=host \
+  -v /opt/tornado-app/app.py:/app/app.py:ro \
+  python:3.11-slim python /app/app.py
+
+echo "=== TORNADO APPLICATION IS RUNNING ==="
 echo "=== STARTING LOCAL CONSUL AGENT AND REGISTERING SERVICES ==="
 
 # Получение локального IP-адреса виртуальной машины в сети VPC
@@ -52,7 +101,7 @@ cat <<EOF > /etc/consul.d/node-exporter.json
     "name": "node-exporter",
     "tags": ["monitoring", "production"],
     "port": 9100,
-    "address": "${LOCAL_IP}",
+    "address": "$${LOCAL_IP}",
     "check": {
       "http": "http://localhost:9100/metrics",
       "interval": "10s",
@@ -69,7 +118,7 @@ cat <<EOF > /etc/consul.d/tornado-app.json
     "name": "tornado-app",
     "tags": ["web", "production"],
     "port": 8888,
-    "address": "${LOCAL_IP}",
+    "address": "$${LOCAL_IP}",
     "check": {
       "http": "http://localhost:8888/",
       "interval": "10s",
@@ -86,7 +135,7 @@ docker run -d \
   --net=host \
   -v /etc/consul.d:/consul/config \
   hashicorp/consul:1.15 agent \
-  -bind=\${LOCAL_IP} \
+  -bind=$${LOCAL_IP} \
   -retry-join=10.0.0.11 \
   -retry-join=10.0.0.12 \
   -retry-join=10.0.0.13 \
