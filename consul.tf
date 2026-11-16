@@ -23,7 +23,7 @@ resource "openstack_compute_instance_v2" "consul_server" {
 
   network {
     # ИСПРАВЛЕНО: Передаем ID сети VPC вместо ID подсети по требованию куратора
-    uuid        = "10c4de57-2013-463e-9d3a-5d104802630a"
+    uuid        = data.openstack_networking_network_v2.existing_vpc.id
     fixed_ip_v4 = "10.0.0.${11 + count.index}" # Статика: 10.0.0.11, 10.0.0.12, 10.0.0.13
   }
 
@@ -55,7 +55,7 @@ resource "openstack_compute_instance_v2" "app_nodes" {
 
   network {
     # ИСПРАВЛЕНО: Передаем ID сети VPC вместо ID подсети
-    uuid        = "10c4de57-2013-463e-9d3a-5d104802630a"
+    uuid        = data.openstack_networking_network_v2.existing_vpc.id
     # ИСПРАВЛЕНО: Синхронизируем статические IP с реальностью (10.0.0.14 и 10.0.0.15) вместо .21/.22
     fixed_ip_v4 = "10.0.0.${14 + count.index}"
   }

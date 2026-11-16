@@ -11,8 +11,8 @@ apt-get install -y apt-transport-https ca-certificates curl gnupg lsb-release jq
 
 # Добавление официального GPG-ключа Docker и стабильного репозитория
 mkdir -p /etc/apt/keyrings
-curl -fsSL https://docker.com | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://docker.com $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
 
 # Установка и запуск Docker
 apt-get update -y
@@ -42,7 +42,7 @@ echo "=== STARTING TORNADO APPLICATION WITH METRICS ==="
 # Запуск контейнера продакшн-приложения на порту 8888 с поддержкой / и /metrics
 mkdir -p /opt/tornado-app
 cat <<'PYEOF' > /opt/tornado-app/app.py
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import time
 
 START_TIME = time.time()
@@ -75,7 +75,7 @@ class AppHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         return
 
-HTTPServer(('0.0.0.0', 8888), AppHandler).serve_forever()
+ThreadingHTTPServer(('0.0.0.0', 8888), AppHandler).serve_forever()
 PYEOF
 
 docker run -d \
