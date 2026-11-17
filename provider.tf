@@ -1,18 +1,25 @@
+# infra/provider.tf
+# Финальная очищенная конфигурация OpenStack-совместимого провайдера для Cloud.ru Evolution
+
 terraform {
   required_providers {
-    yandex = {
-      source  = "yandex-cloud/yandex"
-      version = ">= 0.100.0"
+    openstack = {
+      source  = "terraform-provider-openstack/openstack"
+      version = "~> 1.53.0"
     }
   }
   required_version = ">= 1.0.0"
 }
 
-provider "yandex" {
-  # Вместо капризного токена указываем путь к нашему постоянному JSON-файлу
-  service_account_key_file = "${path.module}/key.json"
+provider "openstack" {
+  auth_url    = "https://iam.ru-moscow-1.hc.sbercloud.ru/v3"
+  tenant_id   = "edc0ccd2-6353-4f28-aba9-04921f3c63e3" # Наш UUID проекта
+  user_name   = var.cloud_ru_access_key                 # Наш Key ID (логин)
+  password    = var.cloud_ru_secret_key                 # Наш Secret Key (пароль)
+
+# Указываем домен именно на уровне проекта, чтобы сетевой клиент Neutron не улетал в ошибку
+  project_domain_id   = "Default" 
+  user_domain_id      = "Default"
   
-  cloud_id                 = var.yc_cloud_id
-  folder_id                = var.yc_folder_id
-  zone                     = var.yc_zone
-}
+  region              = "ru-moscow-1"
+}  

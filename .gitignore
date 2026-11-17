@@ -1,4 +1,33 @@
-key.json
+# Локальный кэш и бинарники провайдеров Terraform
 .terraform/
+
+# Файлы зависимостей и блокировок
+.terraform.lock.hcl
+
+# Стейт файлы (Самое важное! Там хранятся пароли и структура в открытом виде)
 *.tfstate
-*.tfstate.backup
+*.tfstate.*
+
+# Файлы с секретными переменными (создаются для паролей)
+*.tfvars
+*.tfvars.json
+
+# Локальные оверрайды конфигурации
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Логи падений и временные файлы Терраформа
+.terraformrc
+terraform.rc
+crash.log
+
+# Временные файлы редакторов и ОС
+.DS_Store
+Thumbs.db
+*.log
+
+# Секретные ключи доступа и отладка
+key.json
+tf_debug.txt
