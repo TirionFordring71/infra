@@ -6,18 +6,21 @@ scrape_configs:
     static_configs:
       - targets: ['localhost:9090']
 
-  - job_name: 'node_exporter'
-    static_configs:
-      - targets:
-          - 'localhost:9100'  # Локальная Убунту раннера
-{% for host in groups['app_nodes'] %}
-          - '{{ hostvars[host]['ansible_host'] }}:9100'  # Нода {{ host }} (ОС)
-{% endfor %}
+  # Динамическое обнаружение метрик ОС через Consul Service Discovery
+  - job_name: 'consul_node_exporter'
+    consul_sd_configs:
+      - server: 'localhost:8500'
+    relabel_configs:
+      - source_labels: [__meta_consul_service]
+        regex: 'node-exporter'
+        action: keep
 
+  # ИСПРАВЛЕНО: Возвращено легаси-имя джобы для совместимости с дашбордами курса, сбор переведён на Consul SD
   - job_name: 'instahelper_app'
     metrics_path: '/metrics'
-    static_configs:
-      - targets:
-{% for host in groups['app_nodes'] %}
-          - '{{ hostvars[host]['ansible_host'] }}:8080'  # Приложение на {{ host }}
-{% endfor %}
+    consul_sd_configs:
+      - server: 'localhost:8500'
+    relabel_configs:
+      - source_labels: [__meta_consul_service]
+        regex: 'tornado-app'
+        action: keep
