@@ -11,7 +11,6 @@ apt-get install -y ca-certificates curl gnupg jq
 mkdir -p /etc/apt/keyrings
 curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
 echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
-
 # Установка и запуск Docker
 apt-get update -y
 apt-get install -y docker-ce docker-ce-cli containerd.io
@@ -69,7 +68,7 @@ cat <<EOF > /etc/consul.d/tornado-app.json
     "port": 8888,
     "address": "$${LOCAL_IP}",
     "check": {
-      "http": "http://localhost:8888/",
+      "http": "http://localhost:8888/health",
       "interval": "10s",
       "timeout": "2s"
     }
@@ -88,29 +87,36 @@ docker run -d \
   -retry-join=10.0.0.11 \
   -data-dir=/consul/data
 
-# Ожидаем инициализации локального агента и синхронизации с кластером
-sleep 5
+# Ожидаем синхронизации локального агента с кластером Consul (до 30 секунд)
+for i in $(seq 1 15); do
+  if curl -sf "http://127.0.0.1:8500/v1/status/leader" | grep -q ":8300"; then 
+     echo "Consul agent joined cluster successfully."
+    break
+  fi
+  echo "Waiting for Consul cluster sync ($${i}/15)..."
+  sleep 2
+done
 
 echo "=== FETCHING RELEASE VERSION FROM CONSUL KV ==="
 
 # Запрос актуальной версии релиза из распределённого хранилища Consul KV
-CONSUL_API="http://127.0.0"
-APP_VERSION=$(curl -sf "$CONSUL_API?raw" || echo "v1.0.0")
+CONSUL_API="http://127.0.0.1:8500/v1/kv/release_version"
+APP_VERSION=$(curl -sf "$${CONSUL_API}?raw")
 
-if [ -z "$APP_VERSION" ]; then
-  echo "Ключ release_version в Consul KV пуст, используется версия по умолчанию: v1.0.0"
-  APP_VERSION="v1.0.0"
-else
-  echo "Получена актуальная версия релиза из Consul KV: $APP_VERSION"
+if [ -z "$${APP_VERSION}" ]; then
+  echo "ERROR: Ключ release_version в Consul KV пуст или недоступен!"
+  exit 1
 fi
 
-echo "=== STARTING TORNADO APPLICATION ($APP_VERSION) ==="
+echo "Получена актуальная версия релиза из Consul KV: $${APP_VERSION}"
+echo "=== STARTING TORNADO APPLICATION ($${APP_VERSION}) ==="
 
 # Запуск контейнера приложения с версией, полученной из Consul KV
 docker run -d \
   --name tornado-app \
   --restart always \
   --net=host \
-  cr.cloud.ru/artur_shliummer/tornado-blog:$APP_VERSION
+  -e APP_VERSION="$${APP_VERSION}" \
+  anubis2004/tornado-blog:$${APP_VERSION}
 
 echo "=== INITIALIZATION COMPLETED ==="
