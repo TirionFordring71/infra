@@ -134,8 +134,9 @@ def main():
     parser.add_argument("--scale-out-threshold", type=float, default=15.0, help="Порог CPU (%) для добавления ноды")
     parser.add_argument("--scale-in-threshold", type=float, default=5.0, help="Порог CPU (%) для уменьшения нод")
     parser.add_argument("--interval", type=int, default=5, help="Интервал опроса метрик (сек)")
-    parser.add_argument("--mode", choices=["api", "terraform"], default="api", help="Режим управления нодой")
-    parser.add_argument("--target-node", default="app-server-2", help="Имя резервной ноды")
+    parser.add_argument("--mode", choices=["api", "terraform", "ssh"], default="api", help="Режим управления нодой")
+    parser.add_argument("--target-node", default="app-server-2")
+    parser.add_argument("--target-ip", default="10.0.0.15", help="Имя резервной ноды")
     parser.add_argument("--tfvars", default="terraform.tfvars", help="Путь к terraform.tfvars")
     args = parser.parse_args()
 
@@ -185,6 +186,9 @@ def main():
                 if args.mode == "api":
                     status = server_power_action(compute_url, token, server_id, "start")
                     print(f"[{ts}] SCALE-OUT OK: Отправлена команда старта {args.target_node} (HTTP {status}).")
+                elif args.mode == "ssh":
+                    subprocess.run(["ssh", "-o", "StrictHostKeyChecking=no", f"ubuntu@{args.target_ip}", "sudo /usr/local/bin/app_init.sh"], check=True)
+                    print(f"[{ts}] SCALE-OUT OK: Нода {args.target_node} ({args.target_ip}) инициализирована из Consul KV.")
                 else:
                     subprocess.run(["terraform", "apply", "-auto-approve", "-var=app_server_count=2"], check=True)
                     print(f"[{ts}] SCALE-OUT OK: Terraform применил app_server_count=2.")
@@ -198,6 +202,9 @@ def main():
                     if args.mode == "api":
                         status = server_power_action(compute_url, token, server_id, "stop")
                         print(f"[{ts}] SCALE-IN OK: Отправлена команда остановки {args.target_node} (HTTP {status}).")
+                    elif args.mode == "ssh":
+                        subprocess.run(["ssh", "-o", "StrictHostKeyChecking=no", f"ubuntu@{args.target_ip}", "sudo docker rm -f tornado-app consul-agent node-exporter"], check=True)
+                        print(f"[{ts}] SCALE-IN OK: Нода {args.target_node} ({args.target_ip}) выведена из пула.")
                     else:
                         subprocess.run(["terraform", "apply", "-auto-approve", "-var=app_server_count=1"], check=True)
                         print(f"[{ts}] SCALE-IN OK: Terraform вернул app_server_count=1.")
