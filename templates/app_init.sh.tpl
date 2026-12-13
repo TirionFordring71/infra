@@ -1,77 +1,122 @@
 #!/bin/bash
-# =============================================================================
-# MASTER APP INITIALIZATION SCRIPT: SILICON & CARBON TANDEM
-# ПОДХОД СИНЬОРА: ПОДГОНЯЕМ КОД ПОД ТЕКУЩИЕ МАШИНЫ СБЕРА (No-IaC-Surprises)
-# =============================================================================
-
 set -e
 
-echo "=== [1/4] Настройка локального окружения и проверка зависимостей ==="
-# Обновляем кэш пакетов аккуратно, без глобального апгрейда системы
+echo "=== STARTING APPLICATION NODE INITIALIZATION ==="
+
+# Обновление кэша пакетов и установка базовых утилит
 apt-get update -y
-apt-get install -y curl jq docker.io
+apt-get install -y ca-certificates curl gnupg jq
 
-# Гарантируем запуск демона Docker
-systemctl enable --now docker
+# Добавление официального GPG-ключа Docker и стабильного репозитория
+mkdir -p /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
+# Установка и запуск Docker
+apt-get update -y
+apt-get install -y docker-ce docker-ce-cli containerd.io
+systemctl enable docker
+systemctl start docker
 
-echo "=== [1.5/4] Запуск локального Consul-агента и интеграция в кластер ==="
-# Запускаем Consul в режиме клиента и автоматически цепляем его к нашему лидеру
+echo "=== DOCKER INSTALLED AND RUNNING ==="
+echo "=== STARTING PROMETHEUS NODE EXPORTER ==="
+
+# Запуск контейнера Node Exporter со сквозным доступом к метрикам хоста
 docker run -d \
-  --name consul-client \
-  --restart unless-stopped \
-  --net="host" \
-  consul:1.15.4 agent \
-  -bind=10.0.0.14 \
+  --name node-exporter \
+  --restart always \
+  --net=host \
+  -v "/proc:/host/proc:ro" \
+  -v "/sys:/host/sys:ro" \
+  -v "/:/rootfs:ro" \
+  prom/node-exporter:v1.6.1 \
+  --path.procfs=/host/proc \
+  --path.sysfs=/host/sys \
+  --collector.filesystem.mount-points-exclude="^/(sys|proc|dev|host|etc)($|/)"
+
+echo "=== NODE EXPORTER IS RUNNING ==="
+echo "=== STARTING LOCAL CONSUL AGENT AND REGISTERING SERVICES ==="
+
+# Получение локального IP-адреса виртуальной машины в сети VPC
+LOCAL_IP=$(hostname -I | awk '{print $1}')
+
+# Создание директории для конфигурации Consul агента
+mkdir -p /etc/consul.d
+
+# Конфигурация для регистрации Node Exporter как сервиса
+cat <<EOF > /etc/consul.d/node-exporter.json
+{
+  "service": {
+    "name": "node-exporter",
+    "tags": ["monitoring", "production"],
+    "port": 9100,
+    "address": "$${LOCAL_IP}",
+    "check": {
+      "http": "http://localhost:9100/metrics",
+      "interval": "10s",
+      "timeout": "2s"
+    }
+  }
+}
+EOF
+
+# Конфигурация для регистрации Tornado-приложения в Consul
+cat <<EOF > /etc/consul.d/tornado-app.json
+{
+  "service": {
+    "name": "tornado-app",
+    "tags": ["web", "production"],
+    "port": 8888,
+    "address": "$${LOCAL_IP}",
+    "check": {
+      "http": "http://localhost:8888/health",
+      "interval": "10s",
+      "timeout": "2s"
+    }
+  }
+}
+EOF
+
+# Запуск локального контейнера Consul в режиме клиента
+docker run -d \
+  --name consul-agent \
+  --restart always \
+  --net=host \
+  -v /etc/consul.d:/consul/config \
+  hashicorp/consul:1.15 agent \
+  -bind=$${LOCAL_IP} \
   -retry-join=10.0.0.11 \
   -data-dir=/consul/data
 
-# Даем агенту пару секунд продышаться и установить связь по Gossip
-sleep 5
+# Ожидаем синхронизации локального агента с кластером Consul (до 30 секунд)
+for i in $(seq 1 15); do
+  if curl -sf "http://127.0.0.1:8500/v1/status/leader" | grep -q ":8300"; then 
+     echo "Consul agent joined cluster successfully."
+    break
+  fi
+  echo "Waiting for Consul cluster sync ($${i}/15)..."
+  sleep 2
+done
 
-echo "=== [2/4] Запрос релизной версии из Consul-Лидера (10.0.0.13) ==="
-# Точка входа жестко зафиксирована на нашем третьем сервере
-CONSUL_API="http://10.0.0.13:8500/v1/kv/release_version"
+echo "=== FETCHING RELEASE VERSION FROM CONSUL KV ==="
 
-# Тянем raw-значение версии. Если ключ пуст — ставим дефолтный бейзлайн
-APP_VERSION=$(curl -s "$CONSUL_API?raw" || echo "latest")
+# Запрос актуальной версии релиза из распределённого хранилища Consul KV
+CONSUL_API="http://127.0.0.1:8500/v1/kv/release_version"
+APP_VERSION=$(curl -sf "$${CONSUL_API}?raw")
 
-if [ "$APP_VERSION" = "latest" ] || [ -z "$APP_VERSION" ]; then
-    echo "Внимание: Ключ release_version в Consul пуст или недоступен! Используем fallback: latest"
-    APP_VERSION="latest"
-else
-    echo "Успешно перехвачен целевой релиз из Consul KV: $APP_VERSION"
+if [ -z "$${APP_VERSION}" ]; then
+  echo "ERROR: Ключ release_version в Consul KV пуст или недоступен!"
+  exit 1
 fi
 
-echo "=== [3/4] Управление контейнерным рантаймом Tornado ==="
-# Чистим старый контейнер «лапишками», если он существовал
-if docker ps -a --format '{{.Names}}' | grep -q '^tornado-app$'; then
-    echo "Зачистка старого рантайма приложения..."
-    docker stop tornado-app || true
-    docker rm tornado-app || true
-fi
+echo "Получена актуальная версия релиза из Consul KV: $${APP_VERSION}"
+echo "=== STARTING TORNADO APPLICATION ($${APP_VERSION}) ==="
 
-# Запуск приложения на порту 80 с подстановкой вытащенной версии
-echo "Запуск Tornado приложения версии: $APP_VERSION"
+# Запуск контейнера приложения с версией, полученной из Consul KV
 docker run -d \
   --name tornado-app \
-  --restart unless-stopped \
-  -p 80:8080 \
-  cr.cloud.ru/artur_shliummer/tornado:$APP_VERSION
+  --restart always \
+  --net=host \
+  -e APP_VERSION="$${APP_VERSION}" \
+  anubis2004/tornado-blog:$${APP_VERSION}
 
-echo "=== [4/4] Развертывание и старт Prometheus Node Exporter ==="
-# Выполняем пункт 5 требований ТЗ: Node Exporter обязан быть запущен на каждой ноде
-if docker ps -a --format '{{.Names}}' | grep -q '^node-exporter$'; then
-    docker stop node-exporter || true
-    docker rm node-exporter || true
-fi
-
-docker run -d \
-  --name node-exporter \
-  --restart unless-stopped \
-  --net="host" \
-  --pid="host" \
-  -v "/:/host:ro,rslave" \
-  prom/node-exporter:latest \
-  --path.rootfs=/host
-
-echo "🎉 Инициализация ноды завершена! Продукт запущен, метрики доступны."
+echo "=== INITIALIZATION COMPLETED ==="

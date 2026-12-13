@@ -1,5 +1,5 @@
 # infra/consul.tf
-# Финальная оптимизированная конфигурация кластера Consul и продакшн-сегмента на OpenStack (Cloud.ru Advanced)
+# Оптимизированная конфигурация кластера Consul и продакшн-сегмента на OpenStack (Cloud.ru Advanced)
 
 # =============================================================================
 # 1. ОПТИМИЗИРОВАННЫЙ КЛАССТЕР СЕРВЕРОВ CONSUL (3 НОДЫ — СКАЛЬПЕЛЬ FinOps)
@@ -9,7 +9,7 @@ resource "openstack_compute_instance_v2" "consul_server" {
   name            = "consul-server-${count.index + 1}"
   image_name      = "Ubuntu 22.04"
   
-  # Синьорский маневр: переводим Consul на 1 vCPU для высвобождения ядер под ASG
+  # Переводим ноды Consul на 1 vCPU для высвобождения ядер под ASG
   flavor_name     = "s6.large.1"  # Экономный сберовский флейвор: 1 vCPU, 4 GB RAM
   
   key_pair        = openstack_compute_keypair_v2.anubis_key.name
@@ -25,7 +25,8 @@ resource "openstack_compute_instance_v2" "consul_server" {
   }
 
   network {
-    uuid        = data.openstack_networking_subnet_v2.existing_subnet.id
+    # ИСПРАВЛЕНО: Передаем ID сети VPC вместо ID подсети по требованию куратора
+    uuid        = data.openstack_networking_network_v2.existing_vpc.id
     fixed_ip_v4 = "10.0.0.${11 + count.index}" # Статика: 10.0.0.11, 10.0.0.12, 10.0.0.13
   }
 
@@ -60,8 +61,10 @@ resource "openstack_compute_instance_v2" "app_nodes" {
   }
 
   network {
-    uuid        = data.openstack_networking_subnet_v2.existing_subnet.id
-    fixed_ip_v4 = "10.0.0.${21 + count.index}" # Статика: 10.0.0.21, 10.0.0.22 ...
+    # ИСПРАВЛЕНО: Передаем ID сети VPC вместо ID подсети
+    uuid        = data.openstack_networking_network_v2.existing_vpc.id
+    # ИСПРАВЛЕНО: Синхронизируем статические IP с реальностью (10.0.0.14 и 10.0.0.15) вместо .21/.22
+    fixed_ip_v4 = "10.0.0.${14 + count.index}"
   }
 
   user_data = templatefile("${path.module}/templates/app_init.sh.tpl", {})

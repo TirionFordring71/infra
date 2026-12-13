@@ -5,10 +5,10 @@
 
 # 1. Обновляем кэш пакетов ОС и устанавливаем базовые утилиты
 apt-get update -y
-apt-get install -y curl aptitude dynamic-map local
+apt-get install -y curl jq
 
 # 2. Устанавливаем официальный Docker Engine
-curl -fsSL https://docker.com -o get-docker.sh
+curl -fsSL https://get.docker.com -o get-docker.sh
 sh get-docker.sh
 systemctl enable docker
 systemctl start docker

@@ -1,18 +1,18 @@
 # infra/vpc.tf
 # Связывание с существующей сетью "C_and_S" и подсетью на чистом OpenStack
 
-# 1. Запрашиваем данные о существующей виртуальной сети (VPC)
+# 1. Запрос данных о существующей виртуальной сети (VPC)
 data "openstack_networking_network_v2" "existing_vpc" {
   name = "C_and_S"
 }
 
-# 2. Запрашиваем данные о существующей подсети
+# 2. Запрос данных о существующей подсети
 data "openstack_networking_subnet_v2" "existing_subnet" {
-  name       = "C_and_S_ru.AZ-3"
+  name       = "C_andS_ru.AZ-3"
   network_id = data.openstack_networking_network_v2.existing_vpc.id
 }
 
-# 3. Создаем новую группу безопасности для Consul-кластера
+# 3. Создание новой группы безопасности для Consul-кластера
 resource "openstack_networking_secgroup_v2" "sg_consul_hardened" {
   name        = "consul-hardened-sg"
   description = "Hardened security rules for Consul cluster communication and UI"
@@ -29,14 +29,14 @@ resource "openstack_networking_secgroup_rule_v2" "rule_ssh_ingress" {
   security_group_id = openstack_networking_secgroup_v2.sg_consul_hardened.id
 }
 
-# Правило 2: Consul Web UI и HTTP API (8500)
+# Правило 2: Consul Web UI и HTTP API (8500) — ограничено внутренней подсетью (доступ через SSH-туннель)
 resource "openstack_networking_secgroup_rule_v2" "rule_consul_ui_ingress" {
   direction         = "ingress"
   ethertype         = "IPv4"
   protocol          = "tcp"
   port_range_min    = 8500
   port_range_max    = 8500
-  remote_ip_prefix  = "0.0.0.0/0"
+  remote_ip_prefix  = "10.0.0.0/24"
   security_group_id = openstack_networking_secgroup_v2.sg_consul_hardened.id
 }
 
@@ -47,7 +47,7 @@ resource "openstack_networking_secgroup_rule_v2" "rule_consul_raft_ingress" {
   protocol          = "tcp"
   port_range_min    = 8300
   port_range_max    = 8300
-  remote_ip_prefix  = "0.0.0.0/0"
+  remote_ip_prefix  = "10.0.0.0/24"
   security_group_id = openstack_networking_secgroup_v2.sg_consul_hardened.id
 }
 
@@ -58,7 +58,7 @@ resource "openstack_networking_secgroup_rule_v2" "rule_consul_gossip_tcp_ingress
   protocol          = "tcp"
   port_range_min    = 8301
   port_range_max    = 8301
-  remote_ip_prefix  = "0.0.0.0/0"
+  remote_ip_prefix  = "10.0.0.0/24"
   security_group_id = openstack_networking_secgroup_v2.sg_consul_hardened.id
 }
 
@@ -69,6 +69,6 @@ resource "openstack_networking_secgroup_rule_v2" "rule_consul_gossip_udp_ingress
   protocol          = "udp"
   port_range_min    = 8301
   port_range_max    = 8301
-  remote_ip_prefix  = "0.0.0.0/0"
+  remote_ip_prefix  = "10.0.0.0/24"
   security_group_id = openstack_networking_secgroup_v2.sg_consul_hardened.id
 }

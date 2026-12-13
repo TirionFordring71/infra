@@ -11,7 +11,7 @@ variable "cloud_ru_secret_key" {
   description = "Cloud.ru Evolution Secret Access Key (Key Secret)"
 }
 
-# Синьорский маневр: Переменная динамического лимита для симуляции Autoscaling Group
+# Переменная динамического лимита для симуляции Autoscaling Group
 variable "app_server_count" {
   type        = number
   default     = 1
