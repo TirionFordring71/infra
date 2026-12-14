@@ -77,3 +77,11 @@
         HTTP: "http://localhost:8428/health"
         Interval: "15s"
 
+- name: Run Blackbox Exporter for HTTP probing of Tornado App
+  community.docker.docker_container:
+    name: blackbox-exporter
+    image: prom/blackbox-exporter:v0.25.0
+    state: started
+    restart_policy: always
+    network_mode: host
+
