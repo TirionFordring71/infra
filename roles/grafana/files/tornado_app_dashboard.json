@@ -1,0 +1,36 @@
+{
+  "title": "Tornado Blog Application Metrics",
+  "uid": "tornado-app-metrics",
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Tornado App Instances Healthy (HTTP 200)",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "sum(probe_success{job=\"tornado_app\"})", "refId": "A" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "HTTP Probe Duration (Seconds)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "targets": [
+        { "expr": "probe_duration_seconds{job=\"tornado_app\"}", "legendFormat": "{{instance}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "HTTP Response Status Code",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "targets": [
+        { "expr": "probe_http_status_code{job=\"tornado_app\"}", "legendFormat": "{{instance}}", "refId": "A" }
+      ]
+    }
+  ]
+}

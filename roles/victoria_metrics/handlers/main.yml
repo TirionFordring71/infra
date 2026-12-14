@@ -1,0 +1,5 @@
+---
+- name: Restart VictoriaMetrics
+  ansible.builtin.systemd:
+    name: victoria-metrics
+    state: restarted

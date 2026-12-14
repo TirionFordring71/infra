@@ -1,0 +1,87 @@
+- name: Ensure VictoriaMetrics data directory exists
+  ansible.builtin.file:
+    path: "{{ vm_data_dir }}"
+    state: directory
+    owner: ubuntu
+    group: ubuntu
+    mode: '0755'
+
+- name: Download VictoriaMetrics archive from GitHub Releases
+  ansible.builtin.get_url:
+    url: "{{ vm_download_url }}"
+    dest: /tmp/victoria-metrics.tar.gz
+    mode: '0644'
+
+- name: Unarchive VictoriaMetrics binary
+  ansible.builtin.unarchive:
+    src: /tmp/victoria-metrics.tar.gz
+    dest: "{{ vm_bin_dir }}"
+    remote_src: yes
+    creates: "{{ vm_bin_dir }}/victoria-metrics-prod"
+    owner: ubuntu
+    group: ubuntu
+    mode: '0755'
+
+- name: Download vmutils (vmctl) archive from GitHub Releases
+  ansible.builtin.get_url:
+    url: "{{ vmutils_download_url }}"
+    dest: /tmp/vmutils.tar.gz
+    mode: '0644'
+
+- name: Unarchive vmutils binaries (including vmctl-prod)
+  ansible.builtin.unarchive:
+    src: /tmp/vmutils.tar.gz
+    dest: "{{ vm_bin_dir }}"
+    remote_src: yes
+    creates: "{{ vm_bin_dir }}/vmctl-prod"
+    owner: ubuntu
+    group: ubuntu
+    mode: '0755'
+
+- name: Configure VictoriaMetrics systemd service
+  ansible.builtin.template:
+    src: victoriametrics.service.j2
+    dest: /etc/systemd/system/victoria-metrics.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart VictoriaMetrics
+
+- name: Copy VictoriaMetrics scrape configuration (Consul SD, 90s)
+  ansible.builtin.template:
+    src: vmagent.yml.j2
+    dest: "{{ vm_data_dir }}/vmagent.yml"
+    owner: ubuntu
+    group: ubuntu
+    mode: '0644'
+  notify: Restart VictoriaMetrics
+
+- name: Ensure VictoriaMetrics service is started and enabled
+  ansible.builtin.systemd:
+    name: victoria-metrics
+    state: started
+    enabled: yes
+    daemon_reload: yes
+
+- name: Register VictoriaMetrics service in Consul
+  ansible.builtin.uri:
+    url: "http://localhost:8500/v1/agent/service/register"
+    method: PUT
+    body_format: json
+    body:
+      ID: "victoria-metrics-1"
+      Name: "victoria-metrics"
+      Tags: ["monitoring", "production"]
+      Port: 8428
+      Check:
+        HTTP: "http://localhost:8428/health"
+        Interval: "15s"
+
+- name: Run Blackbox Exporter for HTTP probing of Tornado App
+  community.docker.docker_container:
+    name: blackbox-exporter
+    image: prom/blackbox-exporter:v0.25.0
+    state: started
+    restart_policy: always
+    network_mode: host
+

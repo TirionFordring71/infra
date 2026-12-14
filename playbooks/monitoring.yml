@@ -1,10 +1,9 @@
 ---
-- name: Развертывание центральной системы мониторинга (Prometheus + Grafana)
-  hosts: localhost
-  connection: local
+- name: Deploy VictoriaMetrics and Grafana Monitoring Stack
+  hosts: app-server-2
   become: true
-
+  vars:
+    monitoring_public_ip: "176.108.242.9"
   roles:
-    - role: ../roles/node_exporter
-    - role: ../roles/prometheus
-    - role: ../roles/grafana
+    - victoria_metrics
+    - grafana
