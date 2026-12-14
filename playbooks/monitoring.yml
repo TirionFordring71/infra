@@ -1,14 +1,9 @@
 ---
-- name: Deploy VictoriaMetrics on App Server 2
+- name: Deploy VictoriaMetrics and Grafana Monitoring Stack
   hosts: app-server-2
   become: true
+  vars:
+    monitoring_public_ip: "176.108.242.9"
   roles:
-    - role: ../roles/victoria_metrics
-
-- name: Deploy Central Monitoring (Grafana)
-  hosts: localhost
-  connection: local
-  become: true
-  roles:
-    - role: ../roles/node_exporter
-    - role: ../roles/grafana
+    - victoria_metrics
+    - grafana

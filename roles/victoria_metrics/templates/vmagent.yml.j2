@@ -1,18 +1,46 @@
 global:
-  scrape_interval: "{{ vm_scrape_interval }}" # Наш жесткий интервал 90s из ТЗ
+  scrape_interval: "{{ vm_scrape_interval }}"
+  scrape_timeout: "15s"
 
 scrape_configs:
+  # 1. Самосбор метрик VictoriaMetrics
   - job_name: 'victoriametrics'
     static_configs:
       - targets: ['127.0.0.1:8428']
+        labels:
+          instance: 'app-server-2'
 
-  - job_name: 'consul-cluster'
-    static_configs:
-      - targets: ['127.0.0.1:8500']
+  # 2. Автообнаружение Node Exporter на всех серверах кластера через Consul
+  - job_name: 'node_exporter'
+    consul_sd_configs:
+      - server: '127.0.0.1:8500'
+        services: ['node-exporter']
+    relabel_configs:
+      - source_labels: [__meta_consul_node]
+        target_label: instance
+      - source_labels: [__meta_consul_service]
+        target_label: job
 
-  - job_name: 'app-node-exporters'
-    static_configs:
-      - targets:
-          - '10.0.0.14:9100'
-          - '10.0.0.15:9100'
-          
+  # 3. Автообнаружение метрик приложения Tornado App через Consul
+  - job_name: 'tornado_app'
+    metrics_path: '/metrics'
+    consul_sd_configs:
+      - server: '127.0.0.1:8500'
+        services: ['tornado-app']
+    relabel_configs:
+      - source_labels: [__meta_consul_node]
+        target_label: instance
+      - source_labels: [__meta_consul_service]
+        target_label: app
+
+  # 4. Автообнаружение метрик кластера Consul
+  - job_name: 'consul'
+    metrics_path: '/v1/agent/metrics'
+    params:
+      format: ['prometheus']
+    consul_sd_configs:
+      - server: '127.0.0.1:8500'
+        services: ['consul']
+    relabel_configs:
+      - source_labels: [__meta_consul_node]
+        target_label: instance

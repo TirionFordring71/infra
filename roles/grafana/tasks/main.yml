@@ -1,10 +1,86 @@
----
-- name: Запуск Docker-контейнера Grafana
-  docker_container:
+- name: Create Grafana provisioning and dashboards directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: '0755'
+  loop:
+    - /etc/grafana/provisioning/datasources
+    - /etc/grafana/provisioning/dashboards
+    - /var/lib/grafana/dashboards
+
+- name: Configure VictoriaMetrics datasource for Grafana
+  ansible.builtin.template:
+    src: datasource.yml.j2
+    dest: /etc/grafana/provisioning/datasources/victoriametrics.yml
+    mode: '0644'
+
+- name: Configure dashboards provider for Grafana
+  ansible.builtin.template:
+    src: dashboards_provider.yml.j2
+    dest: /etc/grafana/provisioning/dashboards/default.yml
+    mode: '0644'
+
+- name: Copy Grafana JSON dashboards
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/var/lib/grafana/dashboards/{{ item }}"
+    mode: '0644'
+  loop:
+    - vm_infra_dashboard.json
+    - tornado_app_dashboard.json
+
+- name: Run Grafana Docker container
+  community.docker.docker_container:
     name: grafana
     image: grafana/grafana:10.4.1
     state: started
     restart_policy: always
     network_mode: host
+    volumes:
+      - /etc/grafana/provisioning:/etc/grafana/provisioning
+      - /var/lib/grafana/dashboards:/var/lib/grafana/dashboards
     env:
       GF_SECURITY_ADMIN_PASSWORD: "admin"
+
+- name: Register Grafana service in Consul
+  ansible.builtin.uri:
+    url: "http://localhost:8500/v1/agent/service/register"
+    method: PUT
+    body_format: json
+    body:
+      ID: "grafana-1"
+      Name: "grafana"
+      Tags: ["monitoring", "production"]
+      Port: 3000
+      Check:
+        HTTP: "http://localhost:3000/api/health"
+        Interval: "15s"
+
+- name: Install Nginx for domain routing
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: yes
+
+- name: Configure Nginx reverse proxy for VictoriaMetrics and Grafana domains
+  ansible.builtin.template:
+    src: monitoring_nginx.conf.j2
+    dest: /etc/nginx/sites-available/monitoring.conf
+    mode: '0644'
+
+- name: Enable monitoring Nginx site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/monitoring.conf
+    dest: /etc/nginx/sites-enabled/monitoring.conf
+    state: link
+
+- name: Remove default Nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+
+- name: Reload Nginx service
+  ansible.builtin.systemd:
+    name: nginx
+    state: reloaded
+    enabled: yes

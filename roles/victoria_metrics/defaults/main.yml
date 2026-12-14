@@ -1,12 +1,13 @@
----
-# Версия VictoriaMetrics из нашего Инструментария
 vm_version: "1.101.0"
+vm_gh_base: "https://github.com"
+vm_gh_org: "VictoriaMetrics"
+vm_gh_path: "releases/download/v{{ vm_version }}"
 
-# Вставляем сюда прямую ссылку из веб-интерфейса Cloud.ru
-vm_download_url: "https://s3.cloud.ru/anubis-backup-box/victoria-metrics-linux-amd64-v1.101.0.tar.gz?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=fdb8852b-ea29-4b4a-8b65-ef8105265292%3Ae58cbbe77bfc908390f5bec507df4f7b%2F20261109%2Fru-central-1%2Fs3%2Faws4_request&X-Amz-Date=20261109T081402Z&X-Amz-Expires=345600&X-Amz-Signature=3fb24978aa97d518d84059bdbbca5a1f794f90ca8be8518678574753648af595&X-Amz-SignedHeaders=host&response-content-disposition=attachment&x-amz-checksum-mode=ENABLED&x-id=GetObject"
+vm_download_url: "{{ vm_gh_base }}/{{ vm_gh_org }}/{{ vm_gh_org }}/{{ vm_gh_path }}/victoria-metrics-linux-amd64-v{{ vm_version }}.tar.gz"
+vmutils_download_url: "{{ vm_gh_base }}/{{ vm_gh_org }}/{{ vm_gh_org }}/{{ vm_gh_path }}/vmutils-linux-amd64-v{{ vm_version }}.tar.gz"
 
 vm_bin_dir: "/usr/local/bin"
 vm_data_dir: "/var/lib/victoria-metrics"
 
-# Жесткое требование ТЗ: сбор раз в 90 секунд
+# Требование ТЗ: интервал сбора метрик 90 секунд
 vm_scrape_interval: "90s"
