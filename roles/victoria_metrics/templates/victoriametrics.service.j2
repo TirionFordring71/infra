@@ -1,0 +1,14 @@
+[Unit]
+Description=VictoriaMetrics Time Series Database
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+ExecStart={{ vm_bin_dir }}/victoria-metrics-prod \
+  -storageDataPath={{ vm_data_dir }} \
+  -promscrape.config={{ vm_data_dir }}/vmagent.yml
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

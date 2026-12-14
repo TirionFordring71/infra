@@ -1,23 +1,17 @@
-[app_nodes]
-# Боевые сервера приложений продакшена на зафиксированных статических и динамических адресах
-insta-app-prod-0 ansible_host=51.250.70.246
-insta-app-prod-1 ansible_host=89.169.152.122
-
 [monitoring_nodes]
-# Локальная управляющая нода мониторинга (доступ через SSH-порт хоста Hunter)
-anubis_monitoring ansible_host=127.0.0.1 ansible_port=2222
+app-server-2 ansible_host=127.0.0.1 ansible_connection=local
 
-[logging_nodes]
-# Выделенный сервер сбора, индексации и визуализации логов (EFK-стек)
-insta-logging-server ansible_host=51.250.77.188
+[app_nodes]
+app-server-1 ansible_host=10.0.0.14
+
+[consul_nodes]
+consul-server-1 ansible_host=10.0.0.11
+consul-server-2 ansible_host=10.0.0.12
+consul-server-3 ansible_host=10.0.0.13
 
 [all:vars]
-# Стандартный пользователь для официальных образов Ubuntu в Yandex Cloud
 ansible_user=ubuntu
-
-# Путь к беспарольному мастер-ключу на хост-машине Hunter
 ansible_ssh_private_key_file=~/.ssh/id_rsa
 ansible_ssh_common_args='-o StrictHostKeyChecking=no'
-
-# Тип окружения для разделения метрик в Prometheus и Grafana
 env_type=production
+

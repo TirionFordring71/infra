@@ -72,3 +72,36 @@ resource "openstack_networking_secgroup_rule_v2" "rule_consul_gossip_udp_ingress
   remote_ip_prefix  = "10.0.0.0/24"
   security_group_id = openstack_networking_secgroup_v2.sg_consul_hardened.id
 }
+
+# Правило 6: HTTP (80) для доступа к веб-интерфейсам мониторинга (VictoriaMetrics / Grafana) по доменам
+resource "openstack_networking_secgroup_rule_v2" "rule_http_ingress" {
+  direction         = "ingress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = 80
+  port_range_max    = 80
+  remote_ip_prefix  = "0.0.0.0/0"
+  security_group_id = openstack_networking_secgroup_v2.sg_consul_hardened.id
+}
+
+# Правило 7: HTTPS (443) для защищённого веб-доступа
+resource "openstack_networking_secgroup_rule_v2" "rule_https_ingress" {
+  direction         = "ingress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = 443
+  port_range_max    = 443
+  remote_ip_prefix  = "0.0.0.0/0"
+  security_group_id = openstack_networking_secgroup_v2.sg_consul_hardened.id
+}
+
+# Правило 8: Внутренний сбор метрик (Node Exporter 9100, VictoriaMetrics 8428, Tornado App 8888, Grafana 3000)
+resource "openstack_networking_secgroup_rule_v2" "rule_monitoring_internal_ingress" {
+  direction         = "ingress"
+  ethertype         = "IPv4"
+  protocol          = "tcp"
+  port_range_min    = 3000
+  port_range_max    = 9100
+  remote_ip_prefix  = "10.0.0.0/24"
+  security_group_id = openstack_networking_secgroup_v2.sg_consul_hardened.id
+}

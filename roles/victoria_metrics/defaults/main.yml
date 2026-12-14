@@ -1,0 +1,13 @@
+vm_version: "1.101.0"
+vm_gh_base: "https://github.com"
+vm_gh_org: "VictoriaMetrics"
+vm_gh_path: "releases/download/v{{ vm_version }}"
+
+vm_download_url: "{{ vm_gh_base }}/{{ vm_gh_org }}/{{ vm_gh_org }}/{{ vm_gh_path }}/victoria-metrics-linux-amd64-v{{ vm_version }}.tar.gz"
+vmutils_download_url: "{{ vm_gh_base }}/{{ vm_gh_org }}/{{ vm_gh_org }}/{{ vm_gh_path }}/vmutils-linux-amd64-v{{ vm_version }}.tar.gz"
+
+vm_bin_dir: "/usr/local/bin"
+vm_data_dir: "/var/lib/victoria-metrics"
+
+# Требование ТЗ: интервал сбора метрик 90 секунд
+vm_scrape_interval: "90s"
