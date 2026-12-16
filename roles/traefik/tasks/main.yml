@@ -7,11 +7,16 @@
 - name: Download and unarchive Traefik binary
   ansible.builtin.unarchive:
     src: "{{ traefik_download_url }}"
-    dest: "{{ traefik_bin_dir }}"
+    dest: "/tmp"
     remote_src: yes
-    include:
-      - traefik
-    creates: "{{ traefik_bin_dir }}/traefik"
+    creates: "/tmp/traefik"
+
+- name: Copy Traefik binary to bin directory
+  ansible.builtin.copy:
+    src: "/tmp/traefik"
+    dest: "{{ traefik_bin_dir }}/traefik"
+    mode: '0755'
+    remote_src: yes
 
 - name: Ensure Traefik binary is executable
   ansible.builtin.file:
