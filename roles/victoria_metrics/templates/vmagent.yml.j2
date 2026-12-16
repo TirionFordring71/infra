@@ -54,3 +54,14 @@ scrape_configs:
         regex: '([^:]+):\d+'
         replacement: '$1:8500'
         target_label: __address__
+
+  # 5. Автообнаружение метрик балансировщика Traefik (RED-метрики, порт 8082)
+  - job_name: 'traefik'
+    scrape_interval: 15s
+    metrics_path: '/metrics'
+    consul_sd_configs:
+      - server: 'localhost:8500'
+        services: ['traefik']
+    relabel_configs:
+      - source_labels: [__meta_consul_node]
+        target_label: instance

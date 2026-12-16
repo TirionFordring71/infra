@@ -1,0 +1,28 @@
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+entryPoints:
+  web:
+    address: ":{{ traefik_web_port }}"
+  traefik:
+    address: ":{{ traefik_metrics_port }}"
+
+api:
+  dashboard: true
+  insecure: true
+
+metrics:
+  prometheus:
+    entryPoint: traefik
+    addEntryPointsLabels: true
+    addRoutersLabels: true
+    addServicesLabels: true
+
+providers:
+  consulCatalog:
+    exposedByDefault: false
+    defaultRule: "PathPrefix(`/`)"
+    endpoint:
+      address: "127.0.0.1:8500"
+      scheme: http
