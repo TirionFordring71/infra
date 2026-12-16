@@ -1,0 +1,11 @@
+traefik_version: "2.11.14"
+traefik_gh_base: "https://github.com"
+traefik_gh_org: "traefik"
+traefik_gh_repo: "traefik"
+traefik_gh_path: "releases/download/v{{ traefik_version }}"
+traefik_download_url: "{{ traefik_gh_base }}/{{ traefik_gh_org }}/{{ traefik_gh_repo }}/{{ traefik_gh_path }}/traefik_v{{ traefik_version }}_linux_amd64.tar.gz"
+
+traefik_bin_dir: "/usr/local/bin"
+traefik_config_dir: "/etc/traefik"
+traefik_web_port: 8081
+traefik_metrics_port: 8082

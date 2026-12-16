@@ -1,0 +1,72 @@
+- name: Create Traefik configuration directory
+  ansible.builtin.file:
+    path: "{{ traefik_config_dir }}"
+    state: directory
+    mode: '0755'
+
+- name: Download and unarchive Traefik binary
+  ansible.builtin.unarchive:
+    src: "{{ traefik_download_url }}"
+    dest: "/tmp"
+    remote_src: yes
+    creates: "/tmp/traefik"
+
+- name: Copy Traefik binary to bin directory
+  ansible.builtin.copy:
+    src: "/tmp/traefik"
+    dest: "{{ traefik_bin_dir }}/traefik"
+    mode: '0755'
+    remote_src: yes
+
+- name: Ensure Traefik binary is executable
+  ansible.builtin.file:
+    path: "{{ traefik_bin_dir }}/traefik"
+    mode: '0755'
+
+- name: Deploy Traefik static configuration
+  ansible.builtin.template:
+    src: traefik.yml.j2
+    dest: "{{ traefik_config_dir }}/traefik.yml"
+    mode: '0644'
+  notify: Restart traefik
+
+- name: Deploy Traefik systemd service
+  ansible.builtin.template:
+    src: traefik.service.j2
+    dest: /etc/systemd/system/traefik.service
+    mode: '0644'
+  notify:
+    - Reload systemd
+    - Restart traefik
+
+- name: Start and enable Traefik service
+  ansible.builtin.systemd:
+    name: traefik
+    state: started
+    enabled: yes
+    daemon_reload: yes
+
+- name: Create Consul service definition for Traefik
+  ansible.builtin.copy:
+    dest: /etc/consul.d/traefik.json
+    mode: '0644'
+    content: |
+      {
+        "service": {
+          "id": "traefik-1",
+          "name": "traefik",
+          "tags": ["loadbalancer", "metrics", "production"],
+          "port": {{ traefik_metrics_port }},
+          "check": {
+            "http": "http://localhost:{{ traefik_metrics_port }}/metrics",
+            "interval": "15s"
+          }
+        }
+      }
+  register: traefik_consul_cfg
+
+- name: Reload Consul agent configuration
+  ansible.builtin.uri:
+    url: "http://localhost:8500/v1/agent/reload"
+    method: PUT
+  when: traefik_consul_cfg.changed

@@ -1,9 +1,10 @@
 ---
-- name: Deploy VictoriaMetrics and Grafana Monitoring Stack
+- name: Deploy Traefik, VictoriaMetrics and Grafana Monitoring Stack
   hosts: app-server-2
   become: true
   vars:
     monitoring_public_ip: "176.108.242.9"
   roles:
+    - traefik
     - victoria_metrics
     - grafana

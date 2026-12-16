@@ -28,6 +28,7 @@
   loop:
     - vm_infra_dashboard.json
     - tornado_app_dashboard.json
+    - red_traefik_dashboard.json
 
 - name: Run Grafana Docker container
   community.docker.docker_container:
