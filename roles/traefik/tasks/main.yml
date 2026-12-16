@@ -50,12 +50,18 @@
   ansible.builtin.uri:
     url: "http://localhost:8500/v1/agent/service/register"
     method: PUT
-    body_format: json
-    body:
-      ID: "traefik-1"
-      Name: "traefik"
-      Tags: ["loadbalancer", "metrics", "production"]
-      Port: "{{ traefik_metrics_port | int }}"
-      Check:
-        HTTP: "http://localhost:{{ traefik_metrics_port }}/metrics"
-        Interval: "15s"
+    headers:
+      Content-Type: "application/json"
+    body: >-
+      {{
+        {
+          "ID": "traefik-1",
+          "Name": "traefik",
+          "Tags": ["loadbalancer", "metrics", "production"],
+          "Port": traefik_metrics_port | int,
+          "Check": {
+            "HTTP": "http://localhost:" ~ traefik_metrics_port ~ "/metrics",
+            "Interval": "15s"
+          }
+        } | to_json
+      }}
