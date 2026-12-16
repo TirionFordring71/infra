@@ -1,45 +1,47 @@
-# Инфраструктурный контур: Мониторинг на базе VictoriaMetrics и Consul Service Discovery
+# Инфраструктурный контур: Балансировка Traefik и RED-мониторинг в VictoriaMetrics и Grafana
 
-Репозиторий `infra` описывает инфраструктуру проекта в **Cloud.ru Evolution** (Terraform + Ansible): кластер **HashiCorp Consul** (`10.0.0.11–10.0.0.13`), пул серверов приложений **Tornado Blog** (`10.0.0.14–10.0.0.15`) с динамическим получением версии релиза из **Consul KV**, внешний контроллер масштабирования (`scripts/autoscaler.py`) и централизованный стек мониторинга на базе **VictoriaMetrics** и **Grafana**.
+Репозиторий `infra` описывает инфраструктуру проекта в **Cloud.ru Evolution** (Terraform + Ansible): кластер **HashiCorp Consul** (`10.0.0.11–10.0.0.13`), пул серверов приложений **Tornado Blog** (`10.0.0.14–10.0.0.15`), балансировщик **Traefik** с автообнаружением бэкендов из **Consul Catalog** и стек наблюдаемости **VictoriaMetrics + Grafana** с дашбордом по методологии **RED**.
 
-## Архитектура системы мониторинга (Задача №4)
+## Архитектура балансировки и наблюдаемости (Задача №5)
 
-Система мониторинга на базе **Prometheus** полностью заменена на **VictoriaMetrics** с автоматическим обнаружением целей через **Consul** и визуализацией в **Grafana**.
+Перед пулом серверов приложений **Tornado Blog** развёрнут балансировщик **Traefik**, который автоматически обнаруживает инстансы сервиса через **Consul**, распределяет входящий HTTP-трафик и экспортирует метрики для анализа по фреймворку **RED (Rate, Errors, Duration)**.
 
-### 1. Развёртывание VictoriaMetrics и сбор метрик (`roles/victoria_metrics`)
-* **Установка из официальных релизов:** бинарный файл `victoria-metrics-prod` (`v1.101.0`) и пакет утилит `vmutils` (`vmctl-prod`) разворачиваются из официального репозитория VictoriaMetrics на GitHub Releases на узле `app-server-2` (`10.0.0.15`, порт `8428`) под управлением `systemd` (`victoria-metrics.service`).
-* **Интервал опроса `90s`:** в конфигурации скрейпинга (`/var/lib/victoria-metrics/vmagent.yml`) установлен глобальный интервал сбора метрик `scrape_interval: 90s`.
-* **Автообнаружение через Consul (`consul_sd_configs`):** цели мониторинга автоматически обнаруживаются через локальный агент Consul (`http://localhost:8500`) без ручного указания IP-адресов:
-  * `node_exporter` — системные метрики всех узлов кластера (`10.0.0.11–10.0.0.15`, порт `9100`);
-  * `tornado_app` — HTTP-пробинг доступности и времени отклика приложения **Tornado Blog** (`:8888`) на всех инстансах пула через **Blackbox Exporter** (`prom/blackbox-exporter:v0.25.0`, порт `9115`);
-  * `consul` — метрики состояния серверов и агентов кластера Consul (`/v1/agent/metrics?format=prometheus`, порт `8500`);
-  * `victoriametrics` — внутренние метрики хранилища и приёма рядов самой VictoriaMetrics (`:8428`).
+### 1. Балансировщик Traefik и автообнаружение через Consul (`roles/traefik`)
+* **Установка из официальных релизов:** бинарный файл `traefik` (`v2.11.14`) разворачивается на узле `app-server-2` (`10.0.0.15`) под управлением `systemd` (`traefik.service`).
+* **Точки входа (`entryPoints`):**
+  * `web` (`:8081`) — приём клиентского HTTP-трафика для приложения;
+  * `traefik` (`:8082`) — API, веб-интерфейс и эндпоинт метрик `/metrics`.
+* **Интеграция с Consul Catalog (`providers.consulCatalog`):**
+  * Traefik подключается к локальному агенту Consul (`127.0.0.1:8500`) и автоматически обнаруживает все здоровые инстансы сервиса `tornado-app` (`10.0.0.14:8888` и `10.0.0.15:8888`) с тегом `traefik.enable=true`.
+* **Экспорт Prometheus-метрик (`metrics.prometheus`):**
+  * включена детализация по точкам входа, роутерам и сервисам (`addEntryPointsLabels`, `addRoutersLabels`, `addServicesLabels`), публикуются счётчики `traefik_service_requests_total` (с лейблом HTTP-кода `code`) и гистограммы длительности `traefik_service_request_duration_seconds_*`.
+* **Регистрация в Consul:** сервис `traefik` (`:8082`) регистрируется в каталоге Consul (`/etc/consul.d/traefik.json`) с healthcheck-проверкой `/metrics`.
 
-### 2. Миграция данных из Prometheus (`vmctl`)
-* Вместе с VictoriaMetrics устанавливается утилита **`vmctl-prod`**, обеспечивающая перенос исторических временных рядов из снапшотов Prometheus в хранилище VictoriaMetrics:
-  ```bash
-  vmctl-prod prometheus --prom-snapshot=/path/to/prometheus/snapshot --vm-addr=http://localhost:8428
-  ```
-* Устаревший сервис Prometheus полностью выведен из эксплуатации и удалён из кодовой базы репозитория.
+### 2. Сбор RED-метрик в VictoriaMetrics (`roles/victoria_metrics`)
+* В конфигурацию скрейпинга (`/var/lib/victoria-metrics/vmagent.yml`) добавлен job `traefik` с автообнаружением через `consul_sd_configs` (`services: ['traefik']`) и интервалом опроса `scrape_interval: 15s`.
+* `vmagent` автоматически забирает метрики Traefik и передаёт их в хранилище **VictoriaMetrics** (`:8428`).
 
-### 3. Визуализация в Grafana и маршрутизация по доменам (`roles/grafana`, `vpc.tf`)
-* **Автоматический провижининг Grafana (`grafana/grafana:10.4.1`, порт `3000`):**
-  * источник данных **VictoriaMetrics** (`http://localhost:8428`) подключается по умолчанию (`isDefault: true`);
-  * автоматически разворачиваются дашборды **VictoriaMetrics & Infrastructure** (состояние таргетов, объём записанных метрик, доступная память нод) и **Tornado Blog Application Metrics** (доступность инстансов приложения HTTP `200`, задержка ответа `probe_duration_seconds`, коды ответов).
-* **Регистрация в Consul и доменная маршрутизация:**
-  * сервисы `victoria-metrics` (`:8428`) и `grafana` (`:3000`) регистрируются в каталоге **Consul** (`victoria-metrics.service.consul` и `grafana.service.consul`);
-  * в Terraform (`vpc.tf`) открыты правила безопасности для HTTP/HTTPS (`80`, `443`) и внутреннего трафика мониторинга (`3000–9100` в подсети `10.0.0.0/24`);
-  * **Nginx** на порту `80` маршрутизирует внешние и внутренние доменные запросы (`vm.<PUBLIC_IP>.nip.io` / `victoria-metrics.service.consul` → `:8428`, `grafana.<PUBLIC_IP>.nip.io` / `grafana.service.consul` → `:3000`).
+### 3. Визуализация по методу RED в Grafana и маршрутизация (`roles/grafana`)
+* **Автоматический провижининг RED-дашборда (`red_traefik_dashboard.json`):**
+  * в Grafana (`grafana/grafana:10.4.1`, порт `3000`) разворачивается дашборд **Traefik RED Dashboard (Rate, Errors, Duration)**, подключённый к источнику данных **VictoriaMetrics**:
+    * **Errors:** отношение количества ошибок `5xx` к общему числу обработанных запросов (`%`);
+    * **Duration:** среднее время ответа сервиса (`ms`);
+    * **Rate:** интенсивность запросов в секунду (`req/s`) и суммарное количество запросов с разбивкой по HTTP-кодам ответа (`200`, `300`, `400`, `500`).
+* **Доменная маршрутизация через Nginx:**
+  * в `/etc/nginx/sites-available/monitoring.conf` настроено проксирование внешних доменов:
+    * `app.<PUBLIC_IP>.nip.io` -> `http://localhost:8081` (балансировщик Traefik -> пул `tornado-app`);
+    * `traefik.<PUBLIC_IP>.nip.io` -> `http://localhost:8082` (веб-дашборд и API Traefik);
+    * `vm.<PUBLIC_IP>.nip.io` -> `http://localhost:8428` (интерфейс VictoriaMetrics / `vmagent`);
+    * `grafana.<PUBLIC_IP>.nip.io` -> `http://localhost:3000` (интерфейс Grafana).
 
-## Запуск развёртывания мониторинга
+## Запуск развёртывания
 
 ```bash
 ansible-playbook -i environments/prod/hosts playbooks/monitoring.yml
 ```
 
 ## Ключевые файлы и роли
-* `vpc.tf` — правила группы безопасности для веб-доступа к мониторингу и внутреннего сбора метрик.
-* `ansible.cfg` — конфигурация путей к ролям (`roles_path = roles`).
-* `playbooks/monitoring.yml` — плейбук развёртывания стека мониторинга (`victoria_metrics` + `grafana`).
-* `roles/victoria_metrics/` — установка VictoriaMetrics и `vmctl`, настройка `consul_sd_configs` (`scrape_interval: 90s`), запуск Blackbox Exporter и регистрация в Consul.
-* `roles/grafana/` — запуск Grafana, автопровижининг источника данных VictoriaMetrics и JSON-дашбордов, регистрация в Consul и настройка доменов в Nginx.
+* `playbooks/monitoring.yml` — единый плейбук развёртывания Traefik, VictoriaMetrics и Grafana.
+* `roles/traefik/` — установка Traefik `v2.11.14`, настройка `consulCatalog`, экспорт Prometheus-метрик и регистрация в Consul.
+* `roles/victoria_metrics/` — установка VictoriaMetrics, `vmagent` и `vmctl`, автообнаружение целей через `consul_sd_configs` (включая `traefik`).
+* `roles/grafana/` — запуск Grafana, автопровижининг источника данных VictoriaMetrics и JSON-дашбордов (включая `red_traefik_dashboard.json`), настройка доменов в Nginx.
