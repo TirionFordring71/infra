@@ -46,22 +46,27 @@
     enabled: yes
     daemon_reload: yes
 
-- name: Register Traefik metrics service in Consul
-  ansible.builtin.uri:
-    url: "http://localhost:8500/v1/agent/service/register"
-    method: PUT
-    headers:
-      Content-Type: "application/json"
-    body: >-
-      {{
-        {
-          "ID": "traefik-1",
-          "Name": "traefik",
-          "Tags": ["loadbalancer", "metrics", "production"],
-          "Port": traefik_metrics_port | int,
-          "Check": {
-            "HTTP": "http://localhost:" ~ traefik_metrics_port ~ "/metrics",
-            "Interval": "15s"
+- name: Create Consul service definition for Traefik
+  ansible.builtin.copy:
+    dest: /etc/consul.d/traefik.json
+    mode: '0644'
+    content: |
+      {
+        "service": {
+          "id": "traefik-1",
+          "name": "traefik",
+          "tags": ["loadbalancer", "metrics", "production"],
+          "port": {{ traefik_metrics_port }},
+          "check": {
+            "http": "http://localhost:{{ traefik_metrics_port }}/metrics",
+            "interval": "15s"
           }
-        } | to_json
-      }}
+        }
+      }
+  register: traefik_consul_cfg
+
+- name: Reload Consul agent configuration
+  ansible.builtin.uri:
+    url: "http://localhost:8500/v1/agent/reload"
+    method: PUT
+  when: traefik_consul_cfg.changed
